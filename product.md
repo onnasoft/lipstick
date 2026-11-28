@@ -207,7 +207,7 @@ The current dashboard provides monitoring functionality but should evolve into a
 - [x] Last connection timestamp. (stored with the domain when a client sets up its tunnel: `last_connected_at`; shown on the domain page as "Last connection", "never" before the first; `lastConnectedAt` in the admin API. Tests: `TestRecordClientConnectionIsStored`, `TestNoLastConnectionBeforeTheFirst`, `TestDomainViewShowsLastConnection`. Needs a restart to show.)
 - [x] Client IP information. (the current clients list shows each client's IP, without the port, in its own column, and the domain page shows the last client IP, `last_client_ip`. Tests: `TestHostOfStripsThePort`, `TestListClientsShowsConnectedClients`, `TestRecordClientConnectionIsStored`.)
 - [x] Connection duration. (the clients list shows how long each current connection has been up, from its connection time, in "Connected for"; it is the time of the current connection, not a history of past sessions. Needs a restart to show.)
-- [ ] Traffic consumption.
+- [x] Traffic consumption. (per domain, as the limits are: the domain page shows "Monthly traffic", the bytes used this calendar month against the domain's quota, or the server default, or "no quota"; `GET /domains/{name}/quota`. It shows "unavailable" when the database cannot answer, instead of 0. Tests: `TestQuotaEndpointShowsUsageAndQuota`, `TestQuotaEndpointSaysWhenUsageIsUnavailable`, `TestMonthlyUsageReportsUsageAndOwnQuota`, `TestMonthlyUsageUsesServerDefaultQuota`. Needs a restart to show.)
 - [x] Access policies.
 - [x] IP allowlists.
 - [ ] Connection limits.

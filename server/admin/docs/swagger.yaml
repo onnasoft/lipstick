@@ -116,6 +116,13 @@ definitions:
         type: boolean
       id:
         type: integer
+      lastClientIp:
+        type: string
+      lastConnectedAt:
+        description: |-
+          LastConnectedAt is when a client of the domain last connected; null before the first
+          connection. LastClientIP is the address it connected from.
+        type: string
       monthlyQuotaBytes:
         type: integer
       name:
@@ -173,6 +180,17 @@ definitions:
       password:
         example: a-password-of-12-or-more
         type: string
+    type: object
+  admin.quotaView:
+    properties:
+      month:
+        example: 2026-11
+        type: string
+      quotaBytes:
+        example: 0
+        type: integer
+      usedBytes:
+        type: integer
     type: object
   admin.readyResponse:
     properties:
@@ -322,6 +340,9 @@ definitions:
       id:
         example: 3
         type: integer
+      ip:
+        example: 203.0.113.7
+        type: string
     type: object
   manager.DomainStats:
     properties:
@@ -1203,6 +1224,41 @@ paths:
       security:
       - BearerAuth: []
       summary: Revoke a domain's client key
+      tags:
+      - domains
+  /domains/{domainName}/quota:
+    get:
+      description: Bytes the domain has used in the current calendar month, and its
+        quota. quotaBytes is 0 when the domain has no quota.
+      parameters:
+      - description: Domain name
+        in: path
+        name: domainName
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.quotaView'
+        "401":
+          description: 'Missing, expired or invalid session token. Error: ''Unauthorized'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+        "404":
+          description: 'The domain does not exist. Error: ''Domain not found'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+        "503":
+          description: 'The usage could not be read. Error: ''The usage could not
+            be read'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: The monthly traffic of a domain
       tags:
       - domains
   /domains/{domainName}/traffic:

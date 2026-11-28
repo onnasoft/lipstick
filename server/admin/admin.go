@@ -29,6 +29,7 @@ type Admin struct {
 	onChanged   func(domain string)
 	stats       func() ([]manager.DomainStats, error)
 	clients     ClientControl // lists and disconnects this server's tunnel clients, see SetClientControl
+	quota       QuotaSource   // the monthly usage of a domain, see SetQuotaSource
 	health      []healthCheck
 	requests    func(q manager.RequestQuery) ([]manager.RequestRecord, error)
 	metrics     func() []metrics.Family // read on each /metrics scrape

@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"errors"
 	"sync"
 	"time"
 
@@ -105,4 +106,26 @@ func (manager *Manager) domainRecord(domain string) (*auth.Domain, bool) {
 	}
 	rec, err := manager.authManager.GetDomain(domain)
 	return rec, err == nil && rec != nil
+}
+
+// MonthlyUsage returns the bytes domain has used this calendar month and its effective monthly
+// quota (0 means unlimited). Unlike the visitor check it reads the database each time and returns
+// its failure, so the admin panel can say the figure is unavailable instead of showing 0.
+func (manager *Manager) MonthlyUsage(domain string) (used, quota int64, err error) {
+	quota = manager.settings.DomainMonthlyQuota
+	if rec, ok := manager.domainRecord(domain); ok && rec.MonthlyQuotaBytes > 0 {
+		quota = rec.MonthlyQuotaBytes
+	}
+	manager.quota.mu.Lock()
+	conn := manager.quota.db
+	manager.quota.mu.Unlock()
+	if conn == nil {
+		return 0, quota, errors.New("no database for the usage")
+	}
+	month := time.Now().Format("2006-01")
+	err = conn.Model(&db.DailyConsumption{}).
+		Select("COALESCE(SUM(bytes_used), 0)").
+		Where("domain = ? AND month = ?", domain, month).
+		Row().Scan(&used)
+	return used, quota, err
 }

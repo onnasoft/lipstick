@@ -1220,6 +1220,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/domains/{domainName}/quota": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Bytes the domain has used in the current calendar month, and its quota. quotaBytes is 0 when the domain has no quota.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "domains"
+                ],
+                "summary": "The monthly traffic of a domain",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Domain name",
+                        "name": "domainName",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.quotaView"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing, expired or invalid session token. Error: 'Unauthorized'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "The domain does not exist. Error: 'Domain not found'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The usage could not be read. Error: 'The usage could not be read'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/domains/{domainName}/traffic": {
             "get": {
                 "security": [
@@ -2276,6 +2328,13 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
+                "lastClientIp": {
+                    "type": "string"
+                },
+                "lastConnectedAt": {
+                    "description": "LastConnectedAt is when a client of the domain last connected; null before the first\nconnection. LastClientIP is the address it connected from.",
+                    "type": "string"
+                },
                 "monthlyQuotaBytes": {
                     "type": "integer"
                 },
@@ -2359,6 +2418,22 @@ const docTemplate = `{
                 "password": {
                     "type": "string",
                     "example": "a-password-of-12-or-more"
+                }
+            }
+        },
+        "admin.quotaView": {
+            "type": "object",
+            "properties": {
+                "month": {
+                    "type": "string",
+                    "example": "2026-11"
+                },
+                "quotaBytes": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "usedBytes": {
+                    "type": "integer"
                 }
             }
         },
@@ -2576,6 +2651,10 @@ const docTemplate = `{
                 "id": {
                     "type": "integer",
                     "example": 3
+                },
+                "ip": {
+                    "type": "string",
+                    "example": "203.0.113.7"
                 }
             }
         },

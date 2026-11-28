@@ -170,7 +170,8 @@
         LP.api("GET", "/domains/" + encodeURIComponent(name)),
         LP.api("GET", "/stats"),
         LP.api("GET", "/domains/" + encodeURIComponent(name) + "/traffic?from=" + from + "&to=" + to),
-        LP.api("GET", "/domains/" + encodeURIComponent(name) + "/clients")
+        LP.api("GET", "/domains/" + encodeURIComponent(name) + "/clients"),
+        LP.api("GET", "/domains/" + encodeURIComponent(name) + "/quota")
       ]).then(function (all) {
         if (!all[0].ok) { throw new Error("domain"); }
         var stats = all[1].ok ? domainStatsIndex(all[1].data)[name] : null;
@@ -178,7 +179,8 @@
           domain: all[0].data,
           stats: stats,
           traffic: all[2].ok ? all[2].data.consumptions || [] : [],
-          clients: all[3].ok && Array.isArray(all[3].data) ? all[3].data : []
+          clients: all[3].ok && Array.isArray(all[3].data) ? all[3].data : [],
+          quota: all[4].ok ? all[4].data : null
         };
       });
     }, function (d) {
@@ -223,7 +225,8 @@
             h("dt", { text: t("Allowed networks") }), h("dd", { text: (dom.allowedCidrs || []).join(", ") || t("anyone") }),
             h("dt", { text: t("Intranet ports") }), h("dd", { class: "mono", text: (st && st.intranetPorts || []).join(", ") || "—" }),
             h("dt", { text: t("Last connection") }), h("dd", { text: dom.lastConnectedAt ? new Date(dom.lastConnectedAt).toLocaleString() : t("never") }),
-            h("dt", { text: t("Last client IP") }), h("dd", { class: "mono", text: dom.lastClientIp || "—" })
+            h("dt", { text: t("Last client IP") }), h("dd", { class: "mono", text: dom.lastClientIp || "—" }),
+            h("dt", { text: t("Monthly traffic") }), h("dd", { text: monthlyText(d.quota) })
           ])
         ])
       ]));
@@ -232,6 +235,13 @@
       root.appendChild(settingsCard(dom, reload));
       root.appendChild(dangerCard(dom));
     });
+  }
+
+  // monthlyText says how much of its monthly quota a domain has used; "no quota" when it has none.
+  function monthlyText(q) {
+    if (!q) { return t("unavailable"); }
+    var used = LP.fmt.bytes(q.usedBytes);
+    return q.quotaBytes > 0 ? used + " " + t("of") + " " + LP.fmt.bytes(q.quotaBytes) : used + " (" + t("no quota") + ")";
   }
 
   // formatDuration shows an elapsed time in the largest units that fit: "2d 4h", "3h 10m", "5m 2s".
