@@ -299,7 +299,7 @@ func (r *router) disableDomain(c *gin.Context) { r.setDomainDisabled(c, true) }
 func (r *router) enableDomain(c *gin.Context) { r.setDomainDisabled(c, false) }
 
 // @Summary Change a domain
-// @Description Changes any of: apiKey, allowMultipleConnections, passthrough (not while the domain requires visitor auth), allowedCidrs (an empty list removes the rules), authLatched (only false: clearing the restricted mode). Clients of the domain are disconnected and reconnect with the new policy.
+// @Description Changes any of: apiKey, allowMultipleConnections, passthrough (not while the domain requires visitor auth), allowedCidrs (an empty list removes the rules), authLatched (true: visitors must present a credential; needs a visitor user or token and no passthrough; false: clears the restriction). Clients of the domain are disconnected and reconnect with the new policy.
 // @Tags domains
 // @Security BearerAuth
 // @Accept json
@@ -307,10 +307,10 @@ func (r *router) enableDomain(c *gin.Context) { r.setDomainDisabled(c, false) }
 // @Param domainName path string true "Domain name"
 // @Param changes body domainChangeBody true "Fields to change; send only those"
 // @Success 200 {object} statusResponse
-// @Failure 400 {object} errorResponse "Invalid body. The message names the field, for example 'allowMultipleConnections must be true or false', 'passthrough must be true or false', 'allowedCidrs must be a list of addresses or networks', or 'authLatched can only be set to false: clients set the restricted mode'"
+// @Failure 400 {object} errorResponse "Invalid body. The message names the field, for example 'allowMultipleConnections must be true or false', 'passthrough must be true or false', 'allowedCidrs must be a list of addresses or networks', or 'authLatched must be true or false'"
 // @Failure 401 {object} errorResponse "Missing, expired or invalid session token. Error: 'Unauthorized'"
 // @Failure 404 {object} errorResponse "The domain does not exist. Error: 'Domain not found'"
-// @Failure 409 {object} errorResponse "Passthrough cannot be turned on for a domain that requires visitor authentication. Error: 'passthrough cannot be turned on: the domain requires visitor authentication'"
+// @Failure 409 {object} errorResponse "Passthrough cannot be turned on for a domain that requires visitor authentication, or the restriction cannot be turned on with passthrough or without visitor users or tokens. Error: 'passthrough cannot be turned on: the domain requires visitor authentication'"
 // @Failure 500 {object} errorResponse "The domain could not be updated. Error: 'Unable to update domain'"
 // @Failure 503 {object} errorResponse "The change was not made: the audit log is not available"
 // @Router /domains/{domainName} [patch]
@@ -400,14 +400,33 @@ func (r *router) updateDomain(c *gin.Context) {
 		record.MonthlyQuotaBytes = n
 	}
 	if raw, ok := domain["authLatched"]; ok {
-		// Clients set the restricted mode by asking for it. An admin can only clear it.
-		clear, isBool := raw.(bool)
-		if !isBool || clear {
-			c.JSON(http.StatusBadRequest, errorResponse{Error: "authLatched can only be set to false: clients set the restricted mode"})
+		// The restricted mode makes every visitor present a credential. The admin can set
+		// it, under the same rules as a client that asks for it: not with passthrough, and
+		// only when the domain has a visitor user or token to check against.
+		restricted, isBool := raw.(bool)
+		if !isBool {
+			c.JSON(http.StatusBadRequest, errorResponse{Error: "authLatched must be true or false"})
 			return
 		}
-		record.AuthLatched = false
-		logger.Default.Info(fmt.Sprintf("restricted mode cleared by admin for domain %s", record.Name))
+		if restricted {
+			if record.Passthrough {
+				c.JSON(http.StatusConflict, errorResponse{Error: "authLatched cannot be turned on: the domain uses TLS passthrough"})
+				return
+			}
+			n, err := r.admin.authManager.CountVisitorCredentials(domainName)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, errorResponse{Error: "Unable to update domain"})
+				return
+			}
+			if n == 0 {
+				c.JSON(http.StatusConflict, errorResponse{Error: "authLatched cannot be turned on: the domain has no visitor users or tokens; create one first"})
+				return
+			}
+			logger.Default.Info(fmt.Sprintf("restricted mode set by admin for domain %s", record.Name))
+		} else {
+			logger.Default.Info(fmt.Sprintf("restricted mode cleared by admin for domain %s", record.Name))
+		}
+		record.AuthLatched = restricted
 	}
 
 	if err := r.admin.authManager.UpdateDomain(record); err != nil {

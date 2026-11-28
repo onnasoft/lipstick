@@ -305,7 +305,23 @@
     });
 
     var restrict = null;
-    if (dom.authLatched) {
+    if (!dom.authLatched) {
+      restrict = h("button", { class: "btn", type: "button", text: t("Require visitor credentials") });
+      restrict.addEventListener("click", function () {
+        LP.confirm({
+          title: t("Require visitor credentials?"),
+          text: t("Every visitor must present a visitor user's signature or a token. The domain needs at least one visitor user or token, and cannot use TLS passthrough."),
+          confirmLabel: t("Require credentials"),
+          danger: true
+        }).then(function (ok) {
+          if (!ok) { return; }
+          LP.api("PATCH", "/domains/" + encodeURIComponent(dom.name), { authLatched: true }).then(function (res) {
+            if (res.ok) { LP.notify("ok", t("Visitors must present credentials"), dom.name); reload(); }
+            else { LP.notify("error", t("Could not require credentials"), LP.errorText(res)); }
+          });
+        });
+      });
+    } else {
       restrict = h("button", { class: "btn", type: "button", text: t("Remove visitor restriction") });
       restrict.addEventListener("click", function () {
         LP.confirm({

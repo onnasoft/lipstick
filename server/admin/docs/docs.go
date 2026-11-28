@@ -857,7 +857,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Changes any of: apiKey, allowMultipleConnections, passthrough (not while the domain requires visitor auth), allowedCidrs (an empty list removes the rules), authLatched (only false: clearing the restricted mode). Clients of the domain are disconnected and reconnect with the new policy.",
+                "description": "Changes any of: apiKey, allowMultipleConnections, passthrough (not while the domain requires visitor auth), allowedCidrs (an empty list removes the rules), authLatched (true: visitors must present a credential; needs a visitor user or token and no passthrough; false: clears the restriction). Clients of the domain are disconnected and reconnect with the new policy.",
                 "consumes": [
                     "application/json"
                 ],
@@ -894,7 +894,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Invalid body. The message names the field, for example 'allowMultipleConnections must be true or false', 'passthrough must be true or false', 'allowedCidrs must be a list of addresses or networks', or 'authLatched can only be set to false: clients set the restricted mode'",
+                        "description": "Invalid body. The message names the field, for example 'allowMultipleConnections must be true or false', 'passthrough must be true or false', 'allowedCidrs must be a list of addresses or networks', or 'authLatched must be true or false'",
                         "schema": {
                             "$ref": "#/definitions/admin.errorResponse"
                         }
@@ -912,7 +912,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "Passthrough cannot be turned on for a domain that requires visitor authentication. Error: 'passthrough cannot be turned on: the domain requires visitor authentication'",
+                        "description": "Passthrough cannot be turned on for a domain that requires visitor authentication, or the restriction cannot be turned on with passthrough or without visitor users or tokens. Error: 'passthrough cannot be turned on: the domain requires visitor authentication'",
                         "schema": {
                             "$ref": "#/definitions/admin.errorResponse"
                         }

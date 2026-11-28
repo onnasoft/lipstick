@@ -945,7 +945,8 @@ paths:
       - application/json
       description: 'Changes any of: apiKey, allowMultipleConnections, passthrough
         (not while the domain requires visitor auth), allowedCidrs (an empty list
-        removes the rules), authLatched (only false: clearing the restricted mode).
+        removes the rules), authLatched (true: visitors must present a credential;
+        needs a visitor user or token and no passthrough; false: clears the restriction).
         Clients of the domain are disconnected and reconnect with the new policy.'
       parameters:
       - description: Domain name
@@ -967,10 +968,10 @@ paths:
           schema:
             $ref: '#/definitions/admin.statusResponse'
         "400":
-          description: 'Invalid body. The message names the field, for example ''allowMultipleConnections
-            must be true or false'', ''passthrough must be true or false'', ''allowedCidrs
-            must be a list of addresses or networks'', or ''authLatched can only be
-            set to false: clients set the restricted mode'''
+          description: Invalid body. The message names the field, for example 'allowMultipleConnections
+            must be true or false', 'passthrough must be true or false', 'allowedCidrs
+            must be a list of addresses or networks', or 'authLatched must be true
+            or false'
           schema:
             $ref: '#/definitions/admin.errorResponse'
         "401":
@@ -983,8 +984,9 @@ paths:
             $ref: '#/definitions/admin.errorResponse'
         "409":
           description: 'Passthrough cannot be turned on for a domain that requires
-            visitor authentication. Error: ''passthrough cannot be turned on: the
-            domain requires visitor authentication'''
+            visitor authentication, or the restriction cannot be turned on with passthrough
+            or without visitor users or tokens. Error: ''passthrough cannot be turned
+            on: the domain requires visitor authentication'''
           schema:
             $ref: '#/definitions/admin.errorResponse'
         "500":
