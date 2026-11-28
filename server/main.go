@@ -24,6 +24,7 @@ import (
 	"github.com/OnnaSoft/lipstick/server/db"
 	"github.com/OnnaSoft/lipstick/server/limits"
 	"github.com/OnnaSoft/lipstick/server/manager"
+	"github.com/OnnaSoft/lipstick/server/secrets"
 )
 
 func main() {
@@ -53,6 +54,20 @@ func main() {
 	if config.CheckOnly() {
 		fmt.Println("configuración válida")
 		os.Exit(0)
+	}
+
+	// The key that encrypts client keys and visitor secrets. It is loaded before anything
+	// reads the database. A new key is created on first start, and the operator is told.
+	keyFile := conf.Secrets.KeyFile
+	if keyFile == "" {
+		keyFile = "secret.key"
+	}
+	created, err := secrets.Load(keyFile)
+	if err != nil {
+		log.Fatalf("secrets: cannot load the key file %s: %v", keyFile, err)
+	}
+	if created {
+		log.Printf("WARNING: created the encryption key %s. Back it up with the database: without it the stored client keys and visitor secrets cannot be read.", keyFile)
 	}
 
 	// Console commands for admin accounts. They run here, on the server machine,

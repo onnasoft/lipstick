@@ -8,6 +8,7 @@ import (
 
 	"github.com/OnnaSoft/lipstick/server/config"
 	"github.com/OnnaSoft/lipstick/server/db"
+	"github.com/OnnaSoft/lipstick/server/secrets"
 	"gorm.io/gorm"
 )
 
@@ -31,6 +32,12 @@ func NewPostgresAuthManager() AuthManager {
 	conn, err := db.GetConnection(conf.Database)
 	if err != nil {
 		log.Fatal(err)
+	}
+	// Clear-text keys and secrets from before encryption are encrypted once, at startup.
+	if n, err := EncryptStoredSecrets(conn); err != nil {
+		log.Fatalf("secrets: cannot encrypt the stored keys and secrets: %v", err)
+	} else if n > 0 {
+		log.Printf("encrypted %d stored client keys and visitor secrets", n)
 	}
 
 	return NewAuthManagerWithDB(conn)
@@ -87,10 +94,14 @@ func (p *PostgresAuthManager) GetDomains() ([]*Domain, error) {
 
 		result := make([]*Domain, len(domains))
 		for i, domain := range domains {
+			key, err := openAPIKey(domain.ApiKey)
+			if err != nil {
+				return nil, err
+			}
 			result[i] = &Domain{
 				ID:                       domain.ID,
 				Name:                     domain.Name,
-				ApiKey:                   domain.ApiKey,
+				ApiKey:                   key,
 				AllowMultipleConnections: domain.AllowMultipleConnections,
 				Passthrough:              domain.Passthrough,
 				AuthLatched:              domain.AuthLatched,
@@ -119,10 +130,14 @@ func (p *PostgresAuthManager) GetDomain(domain string) (*Domain, error) {
 		if tx.Error != nil {
 			return nil, tx.Error
 		}
+		key, err := openAPIKey(result.ApiKey)
+		if err != nil {
+			return nil, err
+		}
 		return &Domain{
 			ID:                       result.ID,
 			Name:                     result.Name,
-			ApiKey:                   result.ApiKey,
+			ApiKey:                   key,
 			AllowMultipleConnections: result.AllowMultipleConnections,
 			Passthrough:              result.Passthrough,
 			AuthLatched:              result.AuthLatched,
@@ -139,9 +154,13 @@ func (p *PostgresAuthManager) GetDomain(domain string) (*Domain, error) {
 }
 
 func (p *PostgresAuthManager) AddDomain(domain *Domain) error {
+	sealed, err := secrets.Seal(labelAPIKey, domain.ApiKey)
+	if err != nil {
+		return err
+	}
 	tx := p.db.Create(&db.Domain{
 		Name:                     domain.Name,
-		ApiKey:                   domain.ApiKey,
+		ApiKey:                   sealed,
 		AllowMultipleConnections: domain.AllowMultipleConnections,
 		Passthrough:              domain.Passthrough,
 		AllowedCIDRs:             domain.AllowedCIDRs,
@@ -157,9 +176,13 @@ func (p *PostgresAuthManager) AddDomain(domain *Domain) error {
 }
 
 func (p *PostgresAuthManager) UpdateDomain(domain *Domain) error {
+	sealed, err := secrets.Seal(labelAPIKey, domain.ApiKey)
+	if err != nil {
+		return err
+	}
 	tx := p.db.Model(&db.Domain{}).Where("id = ?", domain.ID).Updates(map[string]interface{}{
 		"name":                       domain.Name,
-		"api_key":                    domain.ApiKey,
+		"api_key":                    sealed,
 		"allow_multiple_connections": domain.AllowMultipleConnections,
 		"passthrough":                domain.Passthrough,
 		"auth_latched":               domain.AuthLatched,

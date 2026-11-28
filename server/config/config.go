@@ -59,6 +59,13 @@ type DatabaseConfig struct {
 	SSLMode  string `yaml:"ssl_mode"`
 }
 
+// SecretsConfig says where the key that encrypts client keys and visitor secrets is kept.
+// The file must not be in the database, and must be backed up with it: without the key the
+// stored secrets cannot be read.
+type SecretsConfig struct {
+	KeyFile string `yaml:"key_file"` // default: secret.key, in the working directory
+}
+
 type RedisConfig struct {
 	Host         string `yaml:"host"`
 	Port         int    `yaml:"port"`
@@ -80,6 +87,7 @@ type AppConfig struct {
 	TLS            TLSConfig      `yaml:"tls"`
 	Database       DatabaseConfig `yaml:"database"`
 	Redis          RedisConfig    `yaml:"redis"`
+	Secrets        SecretsConfig  `yaml:"secrets"`
 	Nats           NatsConfig     `yaml:"nats"`
 	// Limits bound visitors and admin requests. Zero disables a limit; see server/limits.
 	Limits LimitsConfig `yaml:"limits"`

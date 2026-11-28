@@ -11,6 +11,7 @@ import (
 
 	"github.com/OnnaSoft/lipstick/helper"
 	"github.com/OnnaSoft/lipstick/server/db"
+	"github.com/OnnaSoft/lipstick/server/secrets"
 )
 
 // Visitor authentication, per domain:
@@ -76,7 +77,11 @@ func (p *PostgresAuthManager) AddVisitorUser(domain, username, secret string) (s
 	if err != nil {
 		return "", err
 	}
-	u := db.VisitorUser{DomainID: id, Username: username, Secret: secret, CreatedAt: time.Now()}
+	sealed, err := secrets.Seal(labelVisitorSecret, secret)
+	if err != nil {
+		return "", err
+	}
+	u := db.VisitorUser{DomainID: id, Username: username, Secret: sealed, CreatedAt: time.Now()}
 	if err := p.db.Create(&u).Error; err != nil {
 		return "", ErrUserExists
 	}
@@ -94,7 +99,11 @@ func (p *PostgresAuthManager) RotateVisitorUser(domain, username string) (string
 	if err != nil {
 		return "", err
 	}
-	res := p.db.Model(&db.VisitorUser{}).Where("domain_id = ? AND username = ?", id, username).Update("secret", secret)
+	sealed, err := secrets.Seal(labelVisitorSecret, secret)
+	if err != nil {
+		return "", err
+	}
+	res := p.db.Model(&db.VisitorUser{}).Where("domain_id = ? AND username = ?", id, username).Update("secret", sealed)
 	if res.Error != nil {
 		return "", res.Error
 	}
@@ -131,7 +140,7 @@ func (p *PostgresAuthManager) VisitorUserSecret(domain, username string) (string
 	if err := p.db.Where("domain_id = ? AND username = ?", id, username).First(&u).Error; err != nil {
 		return "", ErrUserNotFound
 	}
-	return u.Secret, nil
+	return secrets.Open(labelVisitorSecret, u.Secret)
 }
 
 // ListVisitorUsers returns the usernames of a domain. Secrets are never returned.
