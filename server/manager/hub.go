@@ -179,6 +179,10 @@ func (hub *NetworkHub) submitTunnel(req *request) bool {
 // tunnel side has finished, so an idle visitor cannot keep the session forever.
 const relayDrainTimeout = 10 * time.Second
 
+// visitorWriteTimeout bounds how long one block of a reply may wait to be accepted by a visitor.
+// A visitor that does not read for this long is treated as gone.
+var visitorWriteTimeout = 60 * time.Second
+
 // syncConnections relays bytes between a visitor (pipe) and the tunnel
 // connection (destination) until both directions have finished. A direction
 // that ends is passed on as end-of-file, so the other side can still finish its
@@ -237,6 +241,9 @@ func (hub *NetworkHub) syncConnections(pipe net.Conn, destination net.Conn) {
 				connectionLatency.Observe(hub.HubName, time.Since(time.Unix(0, requestAt.Load())).Seconds())
 			}
 			hub.pace(n)
+			// A visitor that stops reading must not hold its connection forever: each block
+			// has visitorWriteTimeout to be accepted, or the visitor is dropped.
+			pipe.SetWriteDeadline(time.Now().Add(visitorWriteTimeout))
 			written, werr := pipe.Write(buffer[:n])
 			destToOrigin += int64(written)
 			hub.addDataUsage(int64(written))

@@ -69,6 +69,9 @@ func (cl *CustomListener) reject(conn net.Conn, reason string, err error) {
 }
 
 func (cl *CustomListener) handle(conn net.Conn) {
+	// The visitor must send its request head in time. The deadline is lifted before the
+	// connection is handed on, so a relayed connection is not cut by it.
+	conn.SetReadDeadline(time.Now().Add(visitorHeadTimeout))
 	buffer := make([]byte, 1024)
 	n, err := conn.Read(buffer)
 	if err != nil {
@@ -85,6 +88,7 @@ func (cl *CustomListener) handle(conn net.Conn) {
 	urlsToIgnore := []string{"/", "/health"}
 	if slices.Contains(urlsToIgnore, url) {
 		logger.Default.Debug("Request to ignored URL:", url)
+		conn.SetReadDeadline(time.Time{})
 		cl.conn <- helper.NewConnWithBuffer(conn, buffer[:n])
 		return
 	}
@@ -98,6 +102,7 @@ func (cl *CustomListener) handle(conn net.Conn) {
 			cl.reject(conn, "Error reading headers from connection:", err)
 			return
 		}
+		conn.SetReadDeadline(time.Time{})
 		req, err := http.ReadRequest(bufio.NewReader(bytes.NewReader(b)))
 		if err != nil {
 			cl.reject(conn, "Error reading HTTP request:", err)
@@ -155,3 +160,8 @@ func parseRequest(buffer []byte) (requestLine, url string, valid bool) {
 	url = strings.Split(parts[1], "?")[0]
 	return requestLine, url, true
 }
+
+// visitorHeadTimeout bounds how long a new connection to this listener (the manager port, where
+// tunnel clients connect) may take to send its request head. A connection that stays silent
+// longer is dropped. The visitor port is handled by helper.HeadTimeout.
+var visitorHeadTimeout = 10 * time.Second

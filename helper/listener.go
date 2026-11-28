@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // NewListenerManagerTCP listens for TLS connections only. A nil tlsConfig is a
@@ -77,7 +78,13 @@ func (l *ListenerManager) handleAcceptError(err error) error {
 	return err
 }
 
+// HeadTimeout bounds how long a new visitor connection may take to send its request head,
+// including the TLS handshake that its first read performs. A connection that stays silent
+// longer is closed. The deadline is lifted before the connection is handed on.
+var HeadTimeout = 10 * time.Second
+
 func (l *ListenerManager) handleConnection(conn net.Conn) error {
+	conn.SetReadDeadline(time.Now().Add(HeadTimeout))
 	buffer := make([]byte, 1024)
 	n, err := conn.Read(buffer)
 	if err != nil {
@@ -117,6 +124,7 @@ func (l *ListenerManager) handleHTTPConn(conn *ConnWithBuffer) error {
 			conn.Write([]byte(BadRequestResponse))
 			return errors.New(reason)
 		}
+		conn.SetReadDeadline(time.Time{})
 		l.onHTTPConn(conn, req)
 	}
 	return nil
@@ -124,6 +132,7 @@ func (l *ListenerManager) handleHTTPConn(conn *ConnWithBuffer) error {
 
 func (l *ListenerManager) handleTCPConn(conn net.Conn) error {
 	if l.onTCPConn != nil {
+		conn.SetReadDeadline(time.Time{})
 		l.onTCPConn(conn)
 	}
 	return nil
