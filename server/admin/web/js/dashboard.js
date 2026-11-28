@@ -69,6 +69,7 @@
           domains: domains.data,
           stats: stats.data,
           healthOk: health.ok,
+          components: health.data && health.data.checks ? health.data.checks : {},
           latency: latency,
           requests: requests.ok ? requests.data : [],
           perDomain: perDomain
@@ -106,6 +107,19 @@
         metric(t("Waiting visitors"), LP.fmt.num(pending), t("waiting for a client")),
         metric(t("Traffic today"), LP.fmt.bytes(todayTotal), t("from the daily record")),
         metric(t("Traffic since start"), LP.fmt.bytes(total), t("sum of the cluster's servers"))
+      ]));
+
+      // Each component the health check reports, as ok or down: the database, and NATS in a cluster.
+      var componentRows = Object.keys(d.components).sort().map(function (name) {
+        var up = d.components[name] === "ok";
+        return h("div", { class: "flex items-center justify-between gap-3 py-1" }, [
+          h("span", { class: "font-mono text-[13px]", text: name }),
+          LP.badge(up ? t("ok") : t("down"), up ? "ok" : "danger")
+        ]);
+      });
+      root.appendChild(h("div", { class: "card mb-4" }, [
+        h("div", { class: "card-head" }, [h("h2", { text: t("Component status") })]),
+        componentRows.length ? h("div", null, componentRows) : h("p", { class: "muted", text: t("No component reports its state.") })
       ]));
 
       var perDomainBars = d.domains.map(function (dom) {

@@ -212,11 +212,11 @@ The current dashboard provides monitoring functionality but should evolve into a
 - [x] IP allowlists.
 - [x] Connection limits. (the domain page shows the server-wide limits on open connections and connection rates, per IP and per domain, read from `GET /limits`. They are set in `config.yml` and are the same for every domain; a limit per domain would be a new setting and is not added. Tests: `TestLimitsEndpointShowsServerWideLimits`, `TestLimitsReturnsConfiguredSettings`. Needs a restart to show.)
 - [x] Bandwidth limits. (each domain has its own bandwidth in bytes per second, editable in its settings; 0 uses the server default, which the page shows. Validated as whole numbers, 0 or more. Needs a restart to show.)
-- [ ] Request history.
-- [ ] Error history.
-- [ ] Server health.
-- [ ] Database health.
-- [ ] Component status.
+- [x] Request history. (the "Traffic and requests" page lists finished requests with filters by domain, port, method, status class and date; 7-day record. Tests: `TestRequestsFilterByDomain`, `TestRequestLogFiltersByDomainAndLimit`.)
+- [x] Error history. (the same page filters to 4xx and 5xx and shows the share of errors among the requests shown.)
+- [x] Server health. (the dashboard shows "Server healthy" from `/health`; `/ready` gives the reasons when not ready.)
+- [x] Database health. (`/health` checks the database; the dashboard lists it under "Component status", and `/health` answers 503 naming the failed check. Tested in revision item 72.)
+- [x] Component status. (the dashboard lists each component the health check reports, the database and, in a cluster, NATS, as ok or down. Needs a restart to show.)
 
 ### UX improvements
 
@@ -425,10 +425,10 @@ Less urgent: idle session timeout and a "sign out everywhere" action; permission
 - [x] Access policy management.
 - [ ] Traffic management.
 - [x] Connection management.
-- [ ] Server health.
-- [ ] Database health.
-- [ ] Request history.
-- [ ] Error history.
+- [x] Server health. (the dashboard shows "Server healthy" from `/health`; `/ready` gives the reasons when not ready.)
+- [x] Database health. (`/health` checks the database; the dashboard lists it under "Component status", and `/health` answers 503 naming the failed check. Tested in revision item 72.)
+- [x] Request history. (the "Traffic and requests" page lists finished requests with filters by domain, port, method, status class and date; 7-day record. Tests: `TestRequestsFilterByDomain`, `TestRequestLogFiltersByDomainAndLimit`.)
+- [x] Error history. (the same page filters to 4xx and 5xx and shows the share of errors among the requests shown.)
 - [ ] Responsive design.
 - [ ] Improved UX states.
 
