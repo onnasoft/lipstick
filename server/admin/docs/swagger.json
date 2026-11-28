@@ -928,6 +928,120 @@
                 }
             }
         },
+        "/domains/{domainName}/clients": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The tunnel clients of the domain that are connected to this server, each with its ID, address and the time it connected. Each server lists only its own clients; a client connected to another server of the cluster is not listed here.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "domains"
+                ],
+                "summary": "List the clients of a domain on this server",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Domain name",
+                        "name": "domainName",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/manager.ClientInfo"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The domain does not exist. Error: 'Domain not found'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The clients could not be read in time. Error: 'The clients could not be read in time'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/domains/{domainName}/clients/{id}/disconnect": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Closes the connection of one tunnel client of the domain, as seen in the client list. The client sees the connection end and tries again; it is refused only if the domain is disabled or its key changed. Only a client connected to this server can be disconnected here.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "domains"
+                ],
+                "summary": "Disconnect one client of a domain",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Domain name",
+                        "name": "domainName",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Client ID from the client list",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.statusResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "The client ID is not a number. Error: 'client id must be a number'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing, expired or invalid session token. Error: 'Unauthorized'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "The domain does not exist, or the client is not connected to this server. Error: 'Domain not found' or 'Client not connected to this server'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The change was not made: the audit log is not available",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/domains/{domainName}/disable": {
             "post": {
                 "security": [
@@ -2384,6 +2498,22 @@
                 },
                 "userAgent": {
                     "type": "string"
+                }
+            }
+        },
+        "manager.ClientInfo": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string",
+                    "example": "203.0.113.7:51422"
+                },
+                "connectedAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer",
+                    "example": 3
                 }
             }
         },

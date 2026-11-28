@@ -28,6 +28,8 @@ type request struct {
 type ProxyNotificationConn struct {
 	Domain                   string
 	AllowMultipleConnections bool
+	ID                       uint64    // number of this client on this server, see clients.go
+	ConnectedAt              time.Time // when the client's tunnel was set up
 	*bufio.ReadWriter
 	conn net.Conn
 }

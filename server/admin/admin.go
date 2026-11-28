@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/OnnaSoft/lipstick/logger"
 	"github.com/OnnaSoft/lipstick/server/auth"
@@ -27,6 +28,7 @@ type Admin struct {
 	tlsConfig   *tls.Config
 	onChanged   func(domain string)
 	stats       func() ([]manager.DomainStats, error)
+	clients     ClientControl // lists and disconnects this server's tunnel clients, see SetClientControl
 	health      []healthCheck
 	requests    func(q manager.RequestQuery) ([]manager.RequestRecord, error)
 	metrics     func() []metrics.Family // read on each /metrics scrape
@@ -42,6 +44,21 @@ func (a *Admin) SetRequestSource(fn func(q manager.RequestQuery) ([]manager.Requ
 // cluster. It reads the shared database, so every server gives the same answer.
 func (a *Admin) SetStatsSource(fn func() ([]manager.DomainStats, error)) {
 	a.stats = fn
+}
+
+// ClientControl lists the tunnel clients of a domain that are connected to this server, and
+// disconnects one of them. The manager implements it.
+type ClientControl interface {
+	ConnectedClients(domain string, timeout time.Duration) ([]manager.ClientInfo, bool)
+	DisconnectClient(domain string, id uint64, timeout time.Duration) bool
+}
+
+// clientTimeout bounds one request to the hub, so a stuck hub cannot hang the panel.
+const clientTimeout = 2 * time.Second
+
+// SetClientControl sets the manager that lists and disconnects this server's tunnel clients.
+func (a *Admin) SetClientControl(c ClientControl) {
+	a.clients = c
 }
 
 // SetDomainChangedHook sets the function called when a domain is deleted or

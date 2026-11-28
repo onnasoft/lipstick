@@ -87,6 +87,11 @@ type NetworkHub struct {
 	// snapshot is taken there, never from another goroutine.
 	statsReq chan chan HubStats
 
+	// clientsReq asks the loop for the list of connected clients, and kickReq asks it to
+	// close one of them. Like statsReq, both are answered in the loop.
+	clientsReq chan chan []ClientInfo
+	kickReq    chan kickRequest
+
 	// activeSessions counts relays in progress (visitor and tunnel joined).
 	activeSessions atomic.Int64
 
@@ -117,6 +122,8 @@ func NewNetworkHub(name string, trafficManager *traffic.TrafficManager, threshol
 		incomingClientConn:              make(chan *helper.RemoteConn),
 		serverRequests:                  make(chan *request),
 		statsReq:                        make(chan chan HubStats),
+		clientsReq:                      make(chan chan []ClientInfo),
+		kickReq:                         make(chan kickRequest),
 		trafficManager:                  trafficManager,
 		dataUsageAccumulator:            0,
 		threshold:                       threshold,
@@ -314,6 +321,10 @@ func (hub *NetworkHub) listen() {
 			hub.handleIncomingClientConn(remoteConn)
 		case reply := <-hub.statsReq:
 			reply <- hub.snapshot()
+		case reply := <-hub.clientsReq:
+			reply <- hub.clientList()
+		case req := <-hub.kickReq:
+			req.reply <- hub.kick(req.id)
 		case now := <-expire.C:
 			hub.expirePendingVisitors(now)
 		case <-flush.C:

@@ -169,11 +169,17 @@
       return Promise.all([
         LP.api("GET", "/domains/" + encodeURIComponent(name)),
         LP.api("GET", "/stats"),
-        LP.api("GET", "/domains/" + encodeURIComponent(name) + "/traffic?from=" + from + "&to=" + to)
+        LP.api("GET", "/domains/" + encodeURIComponent(name) + "/traffic?from=" + from + "&to=" + to),
+        LP.api("GET", "/domains/" + encodeURIComponent(name) + "/clients")
       ]).then(function (all) {
         if (!all[0].ok) { throw new Error("domain"); }
         var stats = all[1].ok ? domainStatsIndex(all[1].data)[name] : null;
-        return { domain: all[0].data, stats: stats, traffic: all[2].ok ? all[2].data.consumptions || [] : [] };
+        return {
+          domain: all[0].data,
+          stats: stats,
+          traffic: all[2].ok ? all[2].data.consumptions || [] : [],
+          clients: all[3].ok && Array.isArray(all[3].data) ? all[3].data : []
+        };
       });
     }, function (d) {
       var dom = d.domain;
@@ -220,9 +226,52 @@
         ])
       ]));
 
+      root.appendChild(clientsCard(dom, d.clients, reload));
       root.appendChild(settingsCard(dom, reload));
       root.appendChild(dangerCard(dom));
     });
+  }
+
+  // clientsCard lists the tunnel clients of the domain connected to this server, and can
+  // disconnect one. The client reconnects on its own, so this is a way to make it reconnect.
+  function clientsCard(dom, clients, reload) {
+    var rows = clients.map(function (c) {
+      var kick = h("button", { class: "btn btn-sm btn-danger", type: "button", text: t("Disconnect") });
+      kick.addEventListener("click", function () {
+        LP.confirm({
+          title: t("Disconnect this client?"),
+          text: t("The client sees its connection end and tries again. Use this to stop a client you do not recognize, or to make it reconnect."),
+          confirmLabel: t("Disconnect"),
+          danger: true
+        }).then(function (ok) {
+          if (!ok) { return; }
+          LP.api("POST", "/domains/" + encodeURIComponent(dom.name) + "/clients/" + c.id + "/disconnect").then(function (res) {
+            if (res.ok) { LP.notify("ok", t("Client disconnected"), c.address); reload(); }
+            else { LP.notify("error", t("Could not disconnect it"), LP.errorText(res)); }
+          });
+        });
+      });
+      return h("tr", { class: "tr" }, [
+        h("td", { class: "td mono", text: c.address }),
+        h("td", { class: "td", text: new Date(c.connectedAt).toLocaleString() }),
+        h("td", { class: "td text-right" }, [kick])
+      ]);
+    });
+    if (rows.length === 0) {
+      rows.push(h("tr", { class: "tr" }, [h("td", { class: "td", colspan: 3, text: t("No client connected to this server.") })]));
+    }
+    return h("div", { class: "card mt-4" }, [
+      h("div", { class: "card-head" }, [
+        h("div", null, [
+          h("h2", { text: t("Connected clients") }),
+          h("p", { class: "muted text-[13px]", text: t("Clients connected to this server. Other servers of the cluster list their own.") })
+        ])
+      ]),
+      h("table", { class: "table" }, [
+        h("thead", null, [h("tr", null, [h("th", { text: t("Address") }), h("th", { text: t("Connected since") }), h("th", null)])]),
+        h("tbody", null, rows)
+      ])
+    ]);
   }
 
   function settingsCard(dom, reload) {

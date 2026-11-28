@@ -312,6 +312,17 @@ definitions:
       userAgent:
         type: string
     type: object
+  manager.ClientInfo:
+    properties:
+      address:
+        example: 203.0.113.7:51422
+        type: string
+      connectedAt:
+        type: string
+      id:
+        example: 3
+        type: integer
+    type: object
   manager.DomainStats:
     properties:
       activeSessions:
@@ -988,6 +999,89 @@ paths:
       security:
       - BearerAuth: []
       summary: Change a domain
+      tags:
+      - domains
+  /domains/{domainName}/clients:
+    get:
+      description: The tunnel clients of the domain that are connected to this server,
+        each with its ID, address and the time it connected. Each server lists only
+        its own clients; a client connected to another server of the cluster is not
+        listed here.
+      parameters:
+      - description: Domain name
+        in: path
+        name: domainName
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/manager.ClientInfo'
+            type: array
+        "404":
+          description: 'The domain does not exist. Error: ''Domain not found'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+        "503":
+          description: 'The clients could not be read in time. Error: ''The clients
+            could not be read in time'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: List the clients of a domain on this server
+      tags:
+      - domains
+  /domains/{domainName}/clients/{id}/disconnect:
+    post:
+      description: Closes the connection of one tunnel client of the domain, as seen
+        in the client list. The client sees the connection end and tries again; it
+        is refused only if the domain is disabled or its key changed. Only a client
+        connected to this server can be disconnected here.
+      parameters:
+      - description: Domain name
+        in: path
+        name: domainName
+        required: true
+        type: string
+      - description: Client ID from the client list
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.statusResponse'
+        "400":
+          description: 'The client ID is not a number. Error: ''client id must be
+            a number'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+        "401":
+          description: 'Missing, expired or invalid session token. Error: ''Unauthorized'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+        "404":
+          description: 'The domain does not exist, or the client is not connected
+            to this server. Error: ''Domain not found'' or ''Client not connected
+            to this server'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+        "503":
+          description: 'The change was not made: the audit log is not available'
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Disconnect one client of a domain
       tags:
       - domains
   /domains/{domainName}/disable:

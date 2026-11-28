@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/OnnaSoft/lipstick/logger"
 	"github.com/gin-gonic/gin"
@@ -162,6 +163,8 @@ func (r *router) upgrade(c *gin.Context) {
 		conn:                     conn,
 		ReadWriter:               rw,
 		AllowMultipleConnections: domain.AllowMultipleConnections,
+		ID:                       nextClientID(),
+		ConnectedAt:              time.Now(),
 	}
 
 	if !hub.registerClient(notification) {
