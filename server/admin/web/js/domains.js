@@ -287,7 +287,7 @@
     gen.addEventListener("click", function () { key.value = LP.randomKey(); });
     var change = h("button", { class: "btn", type: "button", text: t("Change key") });
     change.addEventListener("click", function () {
-      if (key.value.length < 16) { LP.notify("error", t("Key too short"), t("Use at least 16 characters.")); return; }
+      if (key.value.length < 32) { LP.notify("error", t("Key too short"), t("Use at least 32 characters.")); return; }
       LP.confirm({
         title: t("Change the client key?"),
         text: t("The client will disconnect and need the new key. Update its configuration before you confirm."),

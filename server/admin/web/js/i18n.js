@@ -254,7 +254,7 @@
     "Traffic today": "Tráfico de hoy",
     "Traffic today by domain": "Tráfico de hoy por dominio",
     "Type {word} to confirm": "Escribe {word} para confirmar",
-    "Use at least 16 characters.": "Usa al menos 16 caracteres.",
+    "Use at least 32 characters.": "Usa al menos 32 caracteres.",
     "User": "Usuario",
     "User created": "Usuario creado",
     "User deleted": "Usuario borrado",

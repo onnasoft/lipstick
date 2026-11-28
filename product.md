@@ -200,8 +200,8 @@ The current dashboard provides monitoring functionality but should evolve into a
 - [x] Domain deletion. (also deletes the domain's visitor users and tokens, and disconnects its client; traffic history is kept. Checked over HTTP by `server/admin/domain_delete_test.go` and in the panel: the domain disappeared from the list, and the audit log recorded `domain.delete` as succeeded. With a real client connected, deleting dropped it: the client was refused with 404 afterwards)
 - [x] Domain configuration. (PATCH changes the key, connections, passthrough, networks, restriction, bandwidth and quota)
 - [x] Domain activation and deactivation. (`POST /domains/{name}/disable` and `/enable`, audited; the client is refused and visitors get 503 while disabled; checked in the panel: the domain page shows "disabled" and the button switches to "Enable domain"; with a real client connected, disabling dropped it (the client was refused with 403 while disabled, and reconnected after enabling), and visitors got 503 while disabled; the audit log recorded `domain.disable` and `domain.enable` as succeeded)
-- [ ] Client credential generation.
-- [ ] Client credential rotation.
+- [x] Client credential generation. (`POST /domains` makes a 256-bit key when none is sent and returns it once; the panel's Generate button makes a 256-bit key in the browser. Keys under 32 characters are refused. Tests: `TestCreateWithoutKeyReturnsAGeneratedKey`, `TestCreateRefusesShortKeys`; checked in the panel with a generated key that the client connected with)
+- [x] Client credential rotation. (PATCH `apiKey` replaces the key, drops the connected client, and the old key is refused at once: checked live, the old-key client got 401 and reconnected only with the new key. The key is not recorded in the audit log. Tests: `TestRotateKeyStoresNewKeyDropsClientAndIsNotAudited`, `TestRotateKeyRefusesShortKeys`, `TestRotatedKeyReplacesTheOldOne`. Caveat: this is verified on one server; propagation across a cluster is still open in section 3.7, item 6)
 - [ ] Client disconnection.
 - [ ] Client status.
 - [ ] Last connection timestamp.
