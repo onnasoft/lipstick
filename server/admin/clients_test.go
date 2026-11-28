@@ -33,7 +33,7 @@ func clientsAdmin(t *testing.T) (*Admin, *fakeClients) {
 	t.Helper()
 	a, _ := lifecycleAdmin("robot.example.com")
 	fc := &fakeClients{list: []manager.ClientInfo{
-		{ID: 7, Address: "203.0.113.7:51422", ConnectedAt: time.Now()},
+		{ID: 7, Address: "203.0.113.7:51422", IP: "203.0.113.7", ConnectedAt: time.Now()},
 	}}
 	a.SetClientControl(fc)
 	return a, fc
@@ -47,7 +47,7 @@ func TestListClientsShowsConnectedClients(t *testing.T) {
 		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `"id":7`) || !strings.Contains(body, "203.0.113.7:51422") {
+	if !strings.Contains(body, `"id":7`) || !strings.Contains(body, "203.0.113.7:51422") || !strings.Contains(body, `"ip":"203.0.113.7"`) {
 		t.Fatalf("client missing from the list: %s", body)
 	}
 }

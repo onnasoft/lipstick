@@ -109,6 +109,8 @@ func (p *PostgresAuthManager) GetDomains() ([]*Domain, error) {
 				BandwidthBytesPerSecond:  domain.BandwidthBytesPerSecond,
 				MonthlyQuotaBytes:        domain.MonthlyQuotaBytes,
 				Disabled:                 domain.Disabled,
+				LastConnectedAt:          domain.LastConnectedAt,
+				LastClientIP:             domain.LastClientIP,
 			}
 		}
 		return result, nil
@@ -145,6 +147,8 @@ func (p *PostgresAuthManager) GetDomain(domain string) (*Domain, error) {
 			BandwidthBytesPerSecond:  result.BandwidthBytesPerSecond,
 			MonthlyQuotaBytes:        result.MonthlyQuotaBytes,
 			Disabled:                 result.Disabled,
+			LastConnectedAt:          result.LastConnectedAt,
+			LastClientIP:             result.LastClientIP,
 		}, nil
 	})
 	if err != nil {
@@ -238,6 +242,24 @@ func (p *PostgresAuthManager) SetDomainDisabled(name string, disabled bool) erro
 		return ErrDomainNotFound
 	}
 	p.cache.Delete("domain_" + name)
+	p.cache.Delete("all_domains")
+	return nil
+}
+
+// RecordClientConnection stores when a client of the domain connected and from which address.
+// The domain is read again on the next request, so the new values are seen at once.
+func (p *PostgresAuthManager) RecordClientConnection(domain, ip string, at time.Time) error {
+	res := p.db.Model(&db.Domain{}).Where("name = ?", domain).Updates(map[string]interface{}{
+		"last_connected_at": at,
+		"last_client_ip":    ip,
+	})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrDomainNotFound
+	}
+	p.cache.Delete("domain_" + domain)
 	p.cache.Delete("all_domains")
 	return nil
 }

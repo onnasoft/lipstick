@@ -117,6 +117,10 @@ type domainView struct {
 	BandwidthBytesPerSecond  int64    `json:"bandwidthBytesPerSecond"`
 	MonthlyQuotaBytes        int64    `json:"monthlyQuotaBytes"`
 	Disabled                 bool     `json:"disabled"`
+	// LastConnectedAt is when a client of the domain last connected; null before the first
+	// connection. LastClientIP is the address it connected from.
+	LastConnectedAt *time.Time `json:"lastConnectedAt"`
+	LastClientIP    string     `json:"lastClientIp"`
 }
 
 func toDomainView(d *auth.Domain) domainView {
@@ -130,6 +134,8 @@ func toDomainView(d *auth.Domain) domainView {
 		BandwidthBytesPerSecond:  d.BandwidthBytesPerSecond,
 		MonthlyQuotaBytes:        d.MonthlyQuotaBytes,
 		Disabled:                 d.Disabled,
+		LastConnectedAt:          d.LastConnectedAt,
+		LastClientIP:             d.LastClientIP,
 	}
 }
 

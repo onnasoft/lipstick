@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"net"
 	"sync/atomic"
 	"time"
 )
@@ -9,7 +10,18 @@ import (
 type ClientInfo struct {
 	ID          uint64    `json:"id" example:"3"`
 	Address     string    `json:"address" example:"203.0.113.7:51422"`
+	IP          string    `json:"ip" example:"203.0.113.7"`
 	ConnectedAt time.Time `json:"connectedAt"`
+}
+
+// hostOf returns the host part of an address, without the port. An address without a port is
+// returned as it is.
+func hostOf(addr string) string {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return addr
+	}
+	return host
 }
 
 // clientIDs numbers the tunnel clients of this server, so an admin can name one to disconnect.
@@ -28,9 +40,11 @@ type kickRequest struct {
 func (hub *NetworkHub) clientList() []ClientInfo {
 	list := make([]ClientInfo, 0, len(hub.ProxyNotificationConns))
 	for conn := range hub.ProxyNotificationConns {
+		address := conn.conn.RemoteAddr().String()
 		list = append(list, ClientInfo{
 			ID:          conn.ID,
-			Address:     conn.conn.RemoteAddr().String(),
+			Address:     address,
+			IP:          hostOf(address),
 			ConnectedAt: conn.ConnectedAt,
 		})
 	}

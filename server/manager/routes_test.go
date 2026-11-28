@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/OnnaSoft/lipstick/server/auth"
 	"github.com/gin-gonic/gin"
@@ -21,9 +22,10 @@ func (f *fakeAuth) GetDomain(name string) (*auth.Domain, error) {
 	}
 	return nil, http.ErrNoCookie
 }
-func (f *fakeAuth) AddDomain(*auth.Domain) error    { return nil }
-func (f *fakeAuth) UpdateDomain(*auth.Domain) error { return nil }
-func (f *fakeAuth) DelDomain(uint) error            { return nil }
+func (f *fakeAuth) AddDomain(*auth.Domain) error                           { return nil }
+func (f *fakeAuth) UpdateDomain(*auth.Domain) error                        { return nil }
+func (f *fakeAuth) RecordClientConnection(string, string, time.Time) error { return nil }
+func (f *fakeAuth) DelDomain(uint) error                                   { return nil }
 func (f *fakeAuth) SetDomainDisabled(name string, disabled bool) error {
 	d, ok := f.domains[name]
 	if !ok {

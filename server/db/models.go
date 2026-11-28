@@ -23,6 +23,10 @@ type Domain struct {
 	// Disabled turns the domain off: its client cannot connect and its visitors get 503.
 	// Its settings and its history stay; enabling it again brings it back.
 	Disabled bool `gorm:"not null;default:false"`
+	// LastConnectedAt is when a client of the domain last set up its tunnel, and LastClientIP
+	// the address it connected from. Nil and empty until the first connection.
+	LastConnectedAt *time.Time
+	LastClientIP    string `gorm:"not null;default:''"`
 }
 
 // VisitorUser is a user of a restricted domain. Each user has a secret of its own,

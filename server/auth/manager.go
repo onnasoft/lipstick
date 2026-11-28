@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"sync"
+	"time"
 )
 
 // ErrDomainNotFound is returned when no domain has the requested name.
@@ -21,6 +22,9 @@ type Domain struct {
 	MonthlyQuotaBytes       int64 `json:"monthlyQuotaBytes"`
 	// Disabled domains refuse their client and answer their visitors with 503.
 	Disabled bool `json:"disabled"`
+	// LastConnectedAt and LastClientIP describe the last tunnel set up for the domain.
+	LastConnectedAt *time.Time `json:"-"`
+	LastClientIP    string     `json:"-"`
 }
 
 type AuthManager interface {
@@ -44,6 +48,8 @@ type AuthManager interface {
 	ListVisitorTokens(domain string) ([]VisitorToken, error)
 	CountVisitorCredentials(domain string) (int, error)
 	SetAuthLatched(domain string, latched bool) error
+	// RecordClientConnection stores when a client of the domain connected and from where.
+	RecordClientConnection(domain, ip string, at time.Time) error
 }
 
 var (

@@ -158,6 +158,10 @@ func (r *router) upgrade(c *gin.Context) {
 
 	tunnelsOpened.Add(1)
 	logger.Default.With("domain", domain.Name, "client", c.Request.RemoteAddr).Info("tunnel connected")
+	// The last connection is kept with the domain: when it was made and from which address.
+	if err := r.manager.authManager.RecordClientConnection(domain.Name, hostOf(c.Request.RemoteAddr), time.Now()); err != nil {
+		logger.Default.With("domain", domain.Name, "error", err.Error()).Error("cannot record the client connection")
+	}
 	notification := &ProxyNotificationConn{
 		Domain:                   domain.Name,
 		conn:                     conn,

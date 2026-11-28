@@ -221,7 +221,9 @@
             h("dt", { text: t("TLS passthrough") }), h("dd", { text: dom.passthrough ? t("Yes") : t("No") }),
             h("dt", { text: t("Visitors") }), h("dd", null, [dom.authLatched ? LP.badge(t("restricted"), "warn") : LP.badge(t("open"), "ok")]),
             h("dt", { text: t("Allowed networks") }), h("dd", { text: (dom.allowedCidrs || []).join(", ") || t("anyone") }),
-            h("dt", { text: t("Intranet ports") }), h("dd", { class: "mono", text: (st && st.intranetPorts || []).join(", ") || "—" })
+            h("dt", { text: t("Intranet ports") }), h("dd", { class: "mono", text: (st && st.intranetPorts || []).join(", ") || "—" }),
+            h("dt", { text: t("Last connection") }), h("dd", { text: dom.lastConnectedAt ? new Date(dom.lastConnectedAt).toLocaleString() : t("never") }),
+            h("dt", { text: t("Last client IP") }), h("dd", { class: "mono", text: dom.lastClientIp || "—" })
           ])
         ])
       ]));
@@ -230,6 +232,16 @@
       root.appendChild(settingsCard(dom, reload));
       root.appendChild(dangerCard(dom));
     });
+  }
+
+  // formatDuration shows an elapsed time in the largest units that fit: "2d 4h", "3h 10m", "5m 2s".
+  function formatDuration(ms) {
+    var s = Math.max(0, Math.floor(ms / 1000));
+    var d = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+    if (d) { return d + "d " + hh + "h"; }
+    if (hh) { return hh + "h " + m + "m"; }
+    if (m) { return m + "m " + (s % 60) + "s"; }
+    return s + "s";
   }
 
   // clientsCard lists the tunnel clients of the domain connected to this server, and can
@@ -253,12 +265,14 @@
       });
       return h("tr", { class: "tr" }, [
         h("td", { class: "td mono", text: c.address }),
+        h("td", { class: "td mono", text: c.ip || "—" }),
         h("td", { class: "td", text: new Date(c.connectedAt).toLocaleString() }),
+        h("td", { class: "td", text: formatDuration(Date.now() - new Date(c.connectedAt).getTime()) }),
         h("td", { class: "td text-right" }, [kick])
       ]);
     });
     if (rows.length === 0) {
-      rows.push(h("tr", { class: "tr" }, [h("td", { class: "td", colspan: 3, text: t("No client connected to this server.") })]));
+      rows.push(h("tr", { class: "tr" }, [h("td", { class: "td", colspan: 5, text: t("No client connected to this server.") })]));
     }
     return h("div", { class: "card mt-4" }, [
       h("div", { class: "card-head" }, [
@@ -268,7 +282,7 @@
         ])
       ]),
       h("table", { class: "table" }, [
-        h("thead", null, [h("tr", null, [h("th", { text: t("Address") }), h("th", { text: t("Connected since") }), h("th", null)])]),
+        h("thead", null, [h("tr", null, [h("th", { text: t("Address") }), h("th", { text: t("IP") }), h("th", { text: t("Connected since") }), h("th", { text: t("Connected for") }), h("th", null)])]),
         h("tbody", null, rows)
       ])
     ]);

@@ -204,9 +204,9 @@ The current dashboard provides monitoring functionality but should evolve into a
 - [x] Client credential rotation. (PATCH `apiKey` replaces the key, drops the connected client, and the old key is refused at once: checked live, the old-key client got 401 and reconnected only with the new key. The key is not recorded in the audit log. Tests: `TestRotateKeyStoresNewKeyDropsClientAndIsNotAudited`, `TestRotateKeyRefusesShortKeys`, `TestRotatedKeyReplacesTheOldOne`. Caveat: this is verified on one server; propagation across a cluster is still open in section 3.7, item 6)
 - [x] Client disconnection. (`POST /domains/{name}/clients/{id}/disconnect`, audited as `client.disconnect`; the panel's "Connected clients" card has a Disconnect button. Checked in the browser: the client saw the connection end and reconnected on its own, so this makes a client reconnect; to block one, disable the domain or change its key. Only clients connected to this server can be disconnected here; see section 3.7, item 6)
 - [x] Client status. (`GET /domains/{name}/clients` lists each connected client with its ID, address and connection time; the domain page shows them in "Connected clients". Checked in the browser. Each server lists only its own clients; the cluster-wide view is open in section 3.7, item 6)
-- [ ] Last connection timestamp.
-- [ ] Client IP information.
-- [ ] Connection duration.
+- [x] Last connection timestamp. (stored with the domain when a client sets up its tunnel: `last_connected_at`; shown on the domain page as "Last connection", "never" before the first; `lastConnectedAt` in the admin API. Tests: `TestRecordClientConnectionIsStored`, `TestNoLastConnectionBeforeTheFirst`, `TestDomainViewShowsLastConnection`. Needs a restart to show.)
+- [x] Client IP information. (the current clients list shows each client's IP, without the port, in its own column, and the domain page shows the last client IP, `last_client_ip`. Tests: `TestHostOfStripsThePort`, `TestListClientsShowsConnectedClients`, `TestRecordClientConnectionIsStored`.)
+- [x] Connection duration. (the clients list shows how long each current connection has been up, from its connection time, in "Connected for"; it is the time of the current connection, not a history of past sessions. Needs a restart to show.)
 - [ ] Traffic consumption.
 - [ ] Access policies.
 - [ ] IP allowlists.

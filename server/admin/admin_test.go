@@ -27,6 +27,7 @@ func (fakeAuth) GetDomain(name string) (*auth.Domain, error) {
 }
 func (fakeAuth) AddDomain(*auth.Domain) error                               { return nil }
 func (fakeAuth) UpdateDomain(*auth.Domain) error                            { return nil }
+func (fakeAuth) RecordClientConnection(string, string, time.Time) error     { return nil }
 func (fakeAuth) DelDomain(uint) error                                       { return nil }
 func (fakeAuth) SetDomainDisabled(string, bool) error                       { return nil }
 func (fakeAuth) AddVisitorUser(d, u, s string) (string, error)              { return "", nil }
