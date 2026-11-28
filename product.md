@@ -197,9 +197,9 @@ The current dashboard provides monitoring functionality but should evolve into a
 ### Required improvements
 
 - [x] Domain creation. (name validated; a key is generated and returned once when omitted; a given key needs at least 32 characters; a repeated name answers 409; see revision.md, item 81)
-- [x] Domain deletion. (also deletes the domain's visitor users and tokens, and disconnects its client; traffic history is kept)
+- [x] Domain deletion. (also deletes the domain's visitor users and tokens, and disconnects its client; traffic history is kept. Checked over HTTP by `server/admin/domain_delete_test.go` and in the panel: the domain disappeared from the list, and the audit log recorded `domain.delete` as succeeded. With a real client connected, deleting dropped it: the client was refused with 404 afterwards)
 - [x] Domain configuration. (PATCH changes the key, connections, passthrough, networks, restriction, bandwidth and quota)
-- [x] Domain activation and deactivation. (`POST /domains/{name}/disable` and `/enable`, audited; the client is refused and visitors get 503 while disabled; the panel's domain page has the button, not yet checked in a browser)
+- [x] Domain activation and deactivation. (`POST /domains/{name}/disable` and `/enable`, audited; the client is refused and visitors get 503 while disabled; checked in the panel: the domain page shows "disabled" and the button switches to "Enable domain"; with a real client connected, disabling dropped it (the client was refused with 403 while disabled, and reconnected after enabling), and visitors got 503 while disabled; the audit log recorded `domain.disable` and `domain.enable` as succeeded)
 - [ ] Client credential generation.
 - [ ] Client credential rotation.
 - [ ] Client disconnection.
