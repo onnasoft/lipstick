@@ -90,6 +90,9 @@ func serveRestrictedConn(visitor, stream net.Conn, check checkFunc, count func(i
 	}()
 
 	for {
+		// The head of each request must arrive within guardHeadTimeout; the deadline is lifted
+		// once the head is complete, so a long body is not cut by it.
+		visitor.SetReadDeadline(time.Now().Add(guardHeadTimeout))
 		head, err := readRequestHead(vr)
 		if err != nil {
 			if errors.Is(err, errHeadTooLarge) {
@@ -97,6 +100,7 @@ func serveRestrictedConn(visitor, stream net.Conn, check checkFunc, count func(i
 			}
 			return
 		}
+		visitor.SetReadDeadline(time.Time{})
 		req, err := http.ReadRequest(bufio.NewReader(bytes.NewReader(head)))
 		if err != nil {
 			writeStatus(visitor, 400, "")
@@ -553,3 +557,7 @@ func (c *signedNonceCache) take(key string, expires time.Time) bool {
 	c.seen[key] = expires
 	return true
 }
+
+// guardHeadTimeout bounds how long a visitor of a restricted domain may take to send the head of
+// each request, and how long a kept-alive connection may stay idle before its next request.
+var guardHeadTimeout = 30 * time.Second
