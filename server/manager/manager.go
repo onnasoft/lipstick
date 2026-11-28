@@ -86,6 +86,7 @@ type Manager struct {
 	nodeDone       chan struct{}
 	nonces         nonceCache
 	cluster        *cluster         // nil on a single server
+	presenceBus    PresenceBus      // the bus the cluster announces on; nil on a single server
 	failures       failureLimiter   // failed visitor logins, see guard.go
 	visitorNonces  signedNonceCache // nonces of signed visitor requests, see guard.go
 }
@@ -165,6 +166,7 @@ func (m *Manager) DropHub(domain string) {
 // Close stops every hub and flushes the pending traffic counters. Called on
 // shutdown.
 func (m *Manager) Close() {
+	m.announceLeaving()
 	m.stopNodeStatus()
 	m.stopNodeStatus()
 	m.releaseAllIntranetPorts()

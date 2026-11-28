@@ -146,6 +146,7 @@ func (manager *Manager) StartCluster(conf config.ClusterConfig, tlsConfig *tls.C
 		return fmt.Errorf("cluster cannot subscribe to presence: %w", err)
 	}
 	manager.cluster = c
+	manager.presenceBus = bus
 	go manager.publishPresence(bus)
 	logger.Default.Info("Cluster joined as", conf.AdvertiseAddress)
 	return nil
@@ -446,4 +447,23 @@ func (hub *NetworkHub) muxCount() int {
 	hub.muxMu.Lock()
 	defer hub.muxMu.Unlock()
 	return len(hub.muxes)
+}
+
+// announceLeaving tells the other servers that this one no longer serves its domains, so they stop
+// routing to it at once. Without it they would keep routing for presenceTTL after a planned stop.
+// A server that crashes gives no notice; the others then drop it after presenceTTL.
+func (manager *Manager) announceLeaving() {
+	if manager.cluster == nil || manager.presenceBus == nil {
+		return
+	}
+	manager.hubs.Range(func(key, _ any) bool {
+		data, err := json.Marshal(presenceMsg{Server: manager.cluster.advertise, Domain: key.(string), Sessions: 0})
+		if err == nil {
+			err = manager.presenceBus.Publish(presenceSubject, data)
+		}
+		if err != nil {
+			logger.Default.Error("Cannot announce leaving the cluster:", err)
+		}
+		return true
+	})
 }
