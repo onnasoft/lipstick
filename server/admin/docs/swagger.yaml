@@ -146,6 +146,27 @@ definitions:
         example: ok
         type: string
     type: object
+  admin.limitsView:
+    properties:
+      connectionsPerDomain:
+        type: integer
+      connectionsPerIp:
+        type: integer
+      domainBandwidthBytesPerSecond:
+        type: integer
+      domainBurst:
+        type: integer
+      domainMonthlyQuotaBytes:
+        type: integer
+      domainRate:
+        type: number
+      visitorIdleSeconds:
+        type: integer
+      visitorIpBurst:
+        type: integer
+      visitorIpRate:
+        type: number
+    type: object
   admin.loginBody:
     properties:
       password:
@@ -1630,6 +1651,27 @@ paths:
           schema:
             $ref: '#/definitions/admin.healthResponse'
       summary: Health check
+      tags:
+      - system
+  /limits:
+    get:
+      description: 'The limits that apply to every domain unless a domain sets its
+        own: connection rates and open connections per address and per domain, the
+        default bandwidth and monthly quota, and the idle timeout of visitor connections.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.limitsView'
+        "401":
+          description: 'Missing, expired or invalid session token. Error: ''Unauthorized'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: The server-wide limits
       tags:
       - system
   /login:

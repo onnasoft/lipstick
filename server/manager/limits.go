@@ -124,3 +124,8 @@ func (r *refusalLog) Totals() map[string]int64 {
 	}
 	return out
 }
+
+// Limits returns the server-wide limit settings in effect.
+func (manager *Manager) Limits() limits.Settings {
+	return manager.settings
+}

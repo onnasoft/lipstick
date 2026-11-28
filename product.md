@@ -210,8 +210,8 @@ The current dashboard provides monitoring functionality but should evolve into a
 - [x] Traffic consumption. (per domain, as the limits are: the domain page shows "Monthly traffic", the bytes used this calendar month against the domain's quota, or the server default, or "no quota"; `GET /domains/{name}/quota`. It shows "unavailable" when the database cannot answer, instead of 0. Tests: `TestQuotaEndpointShowsUsageAndQuota`, `TestQuotaEndpointSaysWhenUsageIsUnavailable`, `TestMonthlyUsageReportsUsageAndOwnQuota`, `TestMonthlyUsageUsesServerDefaultQuota`. Needs a restart to show.)
 - [x] Access policies.
 - [x] IP allowlists.
-- [ ] Connection limits.
-- [ ] Bandwidth limits.
+- [x] Connection limits. (the domain page shows the server-wide limits on open connections and connection rates, per IP and per domain, read from `GET /limits`. They are set in `config.yml` and are the same for every domain; a limit per domain would be a new setting and is not added. Tests: `TestLimitsEndpointShowsServerWideLimits`, `TestLimitsReturnsConfiguredSettings`. Needs a restart to show.)
+- [x] Bandwidth limits. (each domain has its own bandwidth in bytes per second, editable in its settings; 0 uses the server default, which the page shows. Validated as whole numbers, 0 or more. Needs a restart to show.)
 - [ ] Request history.
 - [ ] Error history.
 - [ ] Server health.

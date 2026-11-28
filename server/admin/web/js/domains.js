@@ -171,7 +171,8 @@
         LP.api("GET", "/stats"),
         LP.api("GET", "/domains/" + encodeURIComponent(name) + "/traffic?from=" + from + "&to=" + to),
         LP.api("GET", "/domains/" + encodeURIComponent(name) + "/clients"),
-        LP.api("GET", "/domains/" + encodeURIComponent(name) + "/quota")
+        LP.api("GET", "/domains/" + encodeURIComponent(name) + "/quota"),
+        LP.api("GET", "/limits")
       ]).then(function (all) {
         if (!all[0].ok) { throw new Error("domain"); }
         var stats = all[1].ok ? domainStatsIndex(all[1].data)[name] : null;
@@ -180,7 +181,8 @@
           stats: stats,
           traffic: all[2].ok ? all[2].data.consumptions || [] : [],
           clients: all[3].ok && Array.isArray(all[3].data) ? all[3].data : [],
-          quota: all[4].ok ? all[4].data : null
+          quota: all[4].ok ? all[4].data : null,
+          limits: all[5].ok ? all[5].data : null
         };
       });
     }, function (d) {
@@ -226,7 +228,9 @@
             h("dt", { text: t("Intranet ports") }), h("dd", { class: "mono", text: (st && st.intranetPorts || []).join(", ") || "—" }),
             h("dt", { text: t("Last connection") }), h("dd", { text: dom.lastConnectedAt ? new Date(dom.lastConnectedAt).toLocaleString() : t("never") }),
             h("dt", { text: t("Last client IP") }), h("dd", { class: "mono", text: dom.lastClientIp || "—" }),
-            h("dt", { text: t("Monthly traffic") }), h("dd", { text: monthlyText(d.quota) })
+            h("dt", { text: t("Monthly traffic") }), h("dd", { text: monthlyText(d.quota) }),
+            h("dt", { text: t("Connection limits") }), h("dd", { text: connectionLimitsText(d.limits) }),
+            h("dt", { text: t("Bandwidth") }), h("dd", { text: bandwidthText(dom, d.limits) })
           ])
         ])
       ]));
@@ -235,6 +239,21 @@
       root.appendChild(settingsCard(dom, reload));
       root.appendChild(dangerCard(dom));
     });
+  }
+
+  // connectionLimitsText is the server-wide limit on open connections; it applies to every domain.
+  function connectionLimitsText(lim) {
+    if (!lim) { return t("unavailable"); }
+    var ip = lim.connectionsPerIp > 0 ? String(lim.connectionsPerIp) : t("unlimited");
+    var dm = lim.connectionsPerDomain > 0 ? String(lim.connectionsPerDomain) : t("unlimited");
+    return ip + " " + t("per IP") + ", " + dm + " " + t("per domain") + " (" + t("server-wide") + ")";
+  }
+
+  // bandwidthText is the domain's own bandwidth, or the server default it falls back to.
+  function bandwidthText(dom, lim) {
+    if (dom.bandwidthBytesPerSecond > 0) { return LP.fmt.bytes(dom.bandwidthBytesPerSecond) + "/s"; }
+    if (lim && lim.domainBandwidthBytesPerSecond > 0) { return t("server default") + ": " + LP.fmt.bytes(lim.domainBandwidthBytesPerSecond) + "/s"; }
+    return t("unlimited");
   }
 
   // monthlyText says how much of its monthly quota a domain has used; "no quota" when it has none.
@@ -302,12 +321,16 @@
     var multi = h("input", { type: "checkbox", checked: dom.allowMultipleConnections });
     var pass = h("input", { type: "checkbox", checked: dom.passthrough, disabled: dom.authLatched });
     var cidrs = h("textarea", { class: "input", rows: 2, text: (dom.allowedCidrs || []).join(", ") });
+    var bandwidth = h("input", { class: "input font-mono", type: "number", min: "0", step: "1", value: String(dom.bandwidthBytesPerSecond || 0), name: "bandwidth" });
+    var quota = h("input", { class: "input font-mono", type: "number", min: "0", step: "1", value: String(dom.monthlyQuotaBytes || 0), name: "quota" });
     var status = h("div", { class: "msg", role: "status" });
     var save = h("button", { class: "btn btn-primary", type: "submit", text: t("Save changes") });
     var form = h("form", { class: "form" }, [
       h("label", { class: "checkbox" }, [multi, h("span", { text: t("Allow several connections from the client") })]),
       h("label", { class: "checkbox" }, [pass, h("span", { text: dom.authLatched ? t("TLS passthrough (cannot be turned on while visitors are restricted)") : t("TLS passthrough") })]),
       LP.field(t("Allowed networks"), cidrs, t("Empty = anyone.")).node,
+      LP.field(t("Bandwidth, bytes per second"), bandwidth, t("0 = server default.")).node,
+      LP.field(t("Monthly quota, bytes"), quota, t("0 = server default.")).node,
       // With passthrough the server cannot read the requests, so it cannot limit or audit them.
       dom.passthrough ? h("p", { class: "muted text-[13px] border-l-2 border-line pl-3", role: "note", text: t("Passthrough: this server cannot see the HTTP requests inside the encrypted connection, so it limits connections only, not requests, and records no request content. If you need per-request limits or audit, put a reverse proxy that terminates TLS (for example nginx) in front of the service, and manage them there.") }) : null,
       h("div", { class: "flex items-center justify-between gap-3" }, [status, save])
@@ -320,6 +343,13 @@
       if (!dom.authLatched && pass.checked !== dom.passthrough) { body.passthrough = pass.checked; }
       var list = LP.listValue(cidrs.value);
       if (JSON.stringify(list) !== JSON.stringify(dom.allowedCidrs || [])) { body.allowedCidrs = list; }
+      var bw = bandwidth.value.trim() === "" ? NaN : Number(bandwidth.value);
+      var qt = quota.value.trim() === "" ? NaN : Number(quota.value);
+      if (!Number.isInteger(bw) || bw < 0 || !Number.isInteger(qt) || qt < 0) {
+        status.textContent = t("Bandwidth and quota must be whole numbers, 0 or more."); status.className = "msg msg-error"; return;
+      }
+      if (bw !== (dom.bandwidthBytesPerSecond || 0)) { body.bandwidthBytesPerSecond = bw; }
+      if (qt !== (dom.monthlyQuotaBytes || 0)) { body.monthlyQuotaBytes = qt; }
       if (Object.keys(body).length === 0) { status.textContent = t("Nothing to save."); status.className = "msg"; return; }
       save.disabled = true;
       LP.api("PATCH", "/domains/" + encodeURIComponent(dom.name), body).then(function (res) {

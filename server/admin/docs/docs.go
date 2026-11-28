@@ -1817,6 +1817,37 @@ const docTemplate = `{
                 }
             }
         },
+        "/limits": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The limits that apply to every domain unless a domain sets its own: connection rates and open connections per address and per domain, the default bandwidth and monthly quota, and the idle timeout of visitor connections.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "system"
+                ],
+                "summary": "The server-wide limits",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.limitsView"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing, expired or invalid session token. Error: 'Unauthorized'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/login": {
             "post": {
                 "description": "Checks an admin account and returns a session token. Send the token on every change as \"Authorization: Bearer \u003ctoken\u003e\". The token expires after 12 hours. Five wrong passwords lock the account for 15 minutes. Accounts are created on the server machine with: lipstick-server admin create -username NAME. The web panel uses /web/login instead, which keeps the token in a cookie.",
@@ -2367,6 +2398,38 @@ const docTemplate = `{
                 "status": {
                     "type": "string",
                     "example": "ok"
+                }
+            }
+        },
+        "admin.limitsView": {
+            "type": "object",
+            "properties": {
+                "connectionsPerDomain": {
+                    "type": "integer"
+                },
+                "connectionsPerIp": {
+                    "type": "integer"
+                },
+                "domainBandwidthBytesPerSecond": {
+                    "type": "integer"
+                },
+                "domainBurst": {
+                    "type": "integer"
+                },
+                "domainMonthlyQuotaBytes": {
+                    "type": "integer"
+                },
+                "domainRate": {
+                    "type": "number"
+                },
+                "visitorIdleSeconds": {
+                    "type": "integer"
+                },
+                "visitorIpBurst": {
+                    "type": "integer"
+                },
+                "visitorIpRate": {
+                    "type": "number"
                 }
             }
         },

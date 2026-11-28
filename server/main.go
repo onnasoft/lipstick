@@ -149,6 +149,7 @@ func main() {
 	admin.SetStatsSource(clusterStatus)
 	admin.SetClientControl(manager)
 	admin.SetQuotaSource(manager)
+	admin.SetLimitsSource(manager)
 	admin.SetRequestSource(manager.RecentRequests)
 	// Every change is recorded before it is made; without this, changes are refused.
 	admin.SetAudit(audit.NewStore(conn))
