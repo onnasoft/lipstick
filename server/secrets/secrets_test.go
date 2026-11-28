@@ -90,11 +90,22 @@ func TestSealNeedsAKey(t *testing.T) {
 	}
 }
 
-func TestLoadCreatesKeyFileWithPrivatePermissions(t *testing.T) {
+// Load never creates a key: a missing file is ErrKeyMissing, and nothing is written.
+func TestLoadNeverCreatesAKey(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "secret.key")
-	created, err := Load(path)
-	if err != nil || !created {
-		t.Fatalf("first load: created=%v err=%v", created, err)
+	if err := Load(path); err != ErrKeyMissing {
+		t.Fatalf("missing file: %v, want ErrKeyMissing", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("Load wrote a key file")
+	}
+}
+
+// Create writes a new key with private permissions, and never replaces an existing one.
+func TestCreateWritesPrivateKeyAndRefusesOverwrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "secret.key")
+	if err := Create(path); err != nil {
+		t.Fatal(err)
 	}
 	info, err := os.Stat(path)
 	if err != nil {
@@ -105,9 +116,11 @@ func TestLoadCreatesKeyFileWithPrivatePermissions(t *testing.T) {
 	}
 	sealed, _ := Seal("api_key", "value")
 
-	created, err = Load(path)
-	if err != nil || created {
-		t.Fatalf("second load: created=%v err=%v", created, err)
+	if err := Create(path); err == nil {
+		t.Fatal("existing key file overwritten")
+	}
+	if err := Load(path); err != nil {
+		t.Fatal(err)
 	}
 	if clear, err := Open("api_key", sealed); err != nil || clear != "value" {
 		t.Fatalf("reload with the same file: %q, %v", clear, err)
@@ -117,7 +130,7 @@ func TestLoadCreatesKeyFileWithPrivatePermissions(t *testing.T) {
 func TestLoadRefusesBadKeyFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "secret.key")
 	os.WriteFile(path, []byte("not hex"), 0o600)
-	if _, err := Load(path); err == nil {
+	if err := Load(path); err == nil {
 		t.Fatal("bad key file accepted")
 	}
 }

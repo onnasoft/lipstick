@@ -24,7 +24,6 @@ import (
 	"github.com/OnnaSoft/lipstick/server/db"
 	"github.com/OnnaSoft/lipstick/server/limits"
 	"github.com/OnnaSoft/lipstick/server/manager"
-	"github.com/OnnaSoft/lipstick/server/secrets"
 )
 
 func main() {
@@ -56,18 +55,11 @@ func main() {
 		os.Exit(0)
 	}
 
-	// The key that encrypts client keys and visitor secrets. It is loaded before anything
-	// reads the database. A new key is created on first start, and the operator is told.
+	// The file that holds the key of the stored client keys and visitor secrets. It is loaded
+	// once the database is open, see auth.LoadSecretKey.
 	keyFile := conf.Secrets.KeyFile
 	if keyFile == "" {
 		keyFile = "secret.key"
-	}
-	created, err := secrets.Load(keyFile)
-	if err != nil {
-		log.Fatalf("secrets: cannot load the key file %s: %v", keyFile, err)
-	}
-	if created {
-		log.Printf("WARNING: created the encryption key %s. Back it up with the database: without it the stored client keys and visitor secrets cannot be read.", keyFile)
 	}
 
 	// Console commands for admin accounts. They run here, on the server machine,
@@ -83,7 +75,12 @@ func main() {
 		os.Exit(admin.RunConsole(auth.NewAdminStore(conn), flag.Args()[1:], admin.ReadTerminalPassword, os.Stdout, os.Stderr))
 	}
 
-	tlsConfig, err := conf.TLS.Prepare()
+	// A cluster server never generates its certificate: it must be the one the others trust.
+	prepareTLS := conf.TLS.Prepare
+	if conf.Cluster != nil {
+		prepareTLS = conf.TLS.PrepareExisting
+	}
+	tlsConfig, err := prepareTLS()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error de TLS:", err)
 		os.Exit(1)
@@ -113,6 +110,15 @@ func main() {
 	conn, err := db.GetConnection(conf.Database)
 	if err != nil {
 		log.Fatal(err)
+	}
+
+	// The key must be in place before anything reads a stored key or secret.
+	created, err := auth.LoadSecretKey(conn, keyFile, conf.Cluster != nil)
+	if err != nil {
+		log.Fatalf("secrets: %v", err)
+	}
+	if created {
+		log.Printf("WARNING: created the encryption key %s. Back it up with the database: without it the stored client keys and visitor secrets cannot be read.", keyFile)
 	}
 
 	// The presence bus is NATS. It is opened before the manager variable shadows the package.

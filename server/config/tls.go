@@ -25,12 +25,39 @@ const selfSignedValidity = 365 * 24 * time.Hour
 // certificate is generated at those paths. The configuration must already be
 // validated, so both paths are set.
 func (t *TLSConfig) Prepare() (*tls.Config, error) {
+	return t.prepare(true)
+}
+
+// ErrCertificateMissing is returned by PrepareExisting when the files are not there.
+var ErrCertificateMissing = errors.New("TLS certificate or key file not found")
+
+// PrepareExisting loads the certificate and key that must already exist. It never generates
+// them: a server of a cluster must get the certificate of the others, not a new one.
+func (t *TLSConfig) PrepareExisting() (*tls.Config, error) {
+	return t.prepare(false)
+}
+
+func (t *TLSConfig) prepare(generate bool) (*tls.Config, error) {
 	if t.CertificatePath == "" || t.KeyPath == "" {
 		return nil, errors.New("tls.certificate_path and tls.key_path are required")
 	}
 
-	if err := ensureCertificate(t.CertificatePath, t.KeyPath); err != nil {
-		return nil, err
+	if generate {
+		if err := ensureCertificate(t.CertificatePath, t.KeyPath); err != nil {
+			return nil, err
+		}
+	} else {
+		certExists, err := fileExists(t.CertificatePath)
+		if err != nil {
+			return nil, err
+		}
+		keyExists, err := fileExists(t.KeyPath)
+		if err != nil {
+			return nil, err
+		}
+		if !certExists || !keyExists {
+			return nil, fmt.Errorf("%w: certificate %q and key %q must both exist. In a cluster the certificate is copied from a server that has it; it is never generated here", ErrCertificateMissing, t.CertificatePath, t.KeyPath)
+		}
 	}
 
 	cert, err := tls.LoadX509KeyPair(t.CertificatePath, t.KeyPath)

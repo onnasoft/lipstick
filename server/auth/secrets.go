@@ -1,6 +1,10 @@
 package auth
 
 import (
+	"errors"
+	"fmt"
+	"log"
+
 	"github.com/OnnaSoft/lipstick/server/db"
 	"github.com/OnnaSoft/lipstick/server/secrets"
 	"gorm.io/gorm"
@@ -61,4 +65,53 @@ func EncryptStoredSecrets(conn *gorm.DB) (int, error) {
 		return nil
 	})
 	return encrypted, err
+}
+
+// HasSealedData reports whether the database holds any encrypted client key or visitor secret.
+// If it does, the key that encrypts them must already exist.
+func HasSealedData(conn *gorm.DB) (bool, error) {
+	var n int64
+	if err := conn.Model(&db.Domain{}).Where("api_key LIKE ?", secrets.Prefix+"%").Count(&n).Error; err != nil {
+		return false, err
+	}
+	if n > 0 {
+		return true, nil
+	}
+	if err := conn.Model(&db.VisitorUser{}).Where("secret LIKE ?", secrets.Prefix+"%").Count(&n).Error; err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+// LoadSecretKey installs the key that encrypts client keys and visitor secrets.
+//   - If the key file exists, it is loaded.
+//   - If it is missing and this is a cluster, the server refuses to start. The key must be copied
+//     from another server; a cluster server never creates one, so the servers cannot diverge.
+//   - If it is missing on a single server, a new key is created. If the database already holds
+//     encrypted client keys or visitor secrets, they were encrypted with the lost key and cannot
+//     be read any more: a warning says so, and those keys and secrets must be set again.
+//
+// It reports whether it created the file, so the caller can tell the operator to back it up.
+func LoadSecretKey(conn *gorm.DB, keyFile string, cluster bool) (created bool, err error) {
+	err = secrets.Load(keyFile)
+	if err == nil {
+		return false, nil
+	}
+	if !errors.Is(err, secrets.ErrKeyMissing) {
+		return false, err
+	}
+	if cluster {
+		return false, fmt.Errorf("the key file %s is missing. A cluster server must be given a copy of the key the other servers use; it is never created here", keyFile)
+	}
+	sealed, err := HasSealedData(conn)
+	if err != nil {
+		return false, err
+	}
+	if err := secrets.Create(keyFile); err != nil {
+		return false, err
+	}
+	if sealed {
+		log.Printf("WARNING: the key file %s was missing and a new key was created, but the database holds client keys and visitor secrets encrypted with the old one. They cannot be read: set those client keys and visitor secrets again.", keyFile)
+	}
+	return true, nil
 }

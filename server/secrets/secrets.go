@@ -37,37 +37,45 @@ var ErrReservedPrefix = errors.New("secrets: the value starts with a reserved pr
 // ErrNotLoaded is returned when a value is sealed or opened before the key is loaded.
 var ErrNotLoaded = errors.New("secrets: the encryption key is not loaded")
 
-// Load reads the 32-byte key stored as 64 hex characters in path. If the file does not
-// exist, a new key is generated and written there with mode 0600, and created reports
-// true, so the caller can tell the operator to back it up.
-func Load(path string) (created bool, err error) {
+// ErrKeyMissing is returned by Load when the key file does not exist. Nothing is created
+// then: the caller decides, see auth.LoadSecretKey.
+var ErrKeyMissing = errors.New("secrets: the key file does not exist")
+
+// Load reads the 32-byte key stored as 64 hex characters in path and installs it.
+func Load(path string) error {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		key := make([]byte, 32)
-		if _, err := io.ReadFull(rand.Reader, key); err != nil {
-			return false, err
-		}
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-		if err != nil {
-			return false, err
-		}
-		if _, err := f.WriteString(hex.EncodeToString(key) + "\n"); err != nil {
-			f.Close()
-			return false, err
-		}
-		if err := f.Close(); err != nil {
-			return false, err
-		}
-		return true, SetKey(key)
+		return ErrKeyMissing
 	}
 	if err != nil {
-		return false, err
+		return err
 	}
 	key, err := hex.DecodeString(strings.TrimSpace(string(raw)))
 	if err != nil {
-		return false, fmt.Errorf("secrets: key file %s is not hex: %w", path, err)
+		return fmt.Errorf("secrets: key file %s is not hex: %w", path, err)
 	}
-	return false, SetKey(key)
+	return SetKey(key)
+}
+
+// Create makes a new random key, writes it to path with mode 0600, and installs it. It
+// refuses to overwrite an existing file.
+func Create(path string) error {
+	key := make([]byte, 32)
+	if _, err := io.ReadFull(rand.Reader, key); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.WriteString(hex.EncodeToString(key) + "\n"); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return SetKey(key)
 }
 
 // SetKey installs a 32-byte key. Used by Load and by tests.
