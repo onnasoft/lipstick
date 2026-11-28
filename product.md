@@ -445,14 +445,14 @@ Less urgent: idle session timeout and a "sign out everywhere" action; permission
 - [x] Prometheus endpoint. (`GET /metrics`, see section 3.5)
 - [x] Structured logging. (`logging: format: json`, see section 3.5)
 - [x] Health endpoints. (`/health`, with the database check)
-- [ ] Readiness endpoints.
+- [x] Readiness endpoints. (`GET /ready`, see section 3.5 "Readiness checks": 200 when ready; 503 naming the condition when draining or when a dependency is down. Checked live: 200 with no reasons. Tests: `TestReadyWhenNothingIsUnmet`, `TestNotReadyWhenDraining`, `TestNotReadyNamesTheDownDependency`)
 - [x] Connection metrics. (visitor connections open, connected clients, active sessions, refusals, setup failures)
 - [x] Traffic metrics. (bytes per domain since start)
 - [x] Error metrics. (responses by status class, 504s, refusals and setup failures by reason)
 - [x] Latency metrics. (connection latency and tunnel latency histograms)
 - [x] Resource metrics. (CPU time, heap in use, goroutines)
 - [x] Alerting documentation. (README, "Métricas, readiness y alertas")
-- [ ] Grafana dashboard examples.
+- [x] Grafana dashboard examples. (`examples/grafana/`: a Prometheus and Grafana `docker compose` setup and the "Lipstick overview" dashboard, 23 panels over the server's `/metrics`, with the alert rules loaded. Checked with Docker: Prometheus scrapes the server (target UP), all 20 dashboard queries evaluate without error, and Grafana loads the dashboard from its provisioning. Not checked: looking at the rendered panels in a browser. Only one server, as the metrics are per process)
 
 **Deliverable:** Operational observability baseline.
 

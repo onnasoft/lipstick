@@ -1,0 +1,19 @@
+# Scrapes the Lipstick server's /metrics. The admin listener binds to 127.0.0.1 only, so
+# Prometheus must run on the same machine (docker-compose.yml uses the host network).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/lipstick-alerts.yml
+
+scrape_configs:
+  - job_name: lipstick
+    scheme: https
+    metrics_path: /metrics
+    # The server uses a self-signed certificate by default. In production, point this at the
+    # certificate of your CA instead of skipping verification.
+    tls_config:
+      insecure_skip_verify: true
+    static_configs:
+      - targets: ["127.0.0.1:5052"]
