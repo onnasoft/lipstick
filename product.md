@@ -208,8 +208,8 @@ The current dashboard provides monitoring functionality but should evolve into a
 - [x] Client IP information. (the current clients list shows each client's IP, without the port, in its own column, and the domain page shows the last client IP, `last_client_ip`. Tests: `TestHostOfStripsThePort`, `TestListClientsShowsConnectedClients`, `TestRecordClientConnectionIsStored`.)
 - [x] Connection duration. (the clients list shows how long each current connection has been up, from its connection time, in "Connected for"; it is the time of the current connection, not a history of past sessions. Needs a restart to show.)
 - [ ] Traffic consumption.
-- [ ] Access policies.
-- [ ] IP allowlists.
+- [x] Access policies.
+- [x] IP allowlists.
 - [ ] Connection limits.
 - [ ] Bandwidth limits.
 - [ ] Request history.
@@ -340,18 +340,18 @@ Less urgent: idle session timeout and a "sign out everywhere" action; permission
 ### Tasks
 
 - [ ] Audit tunnel authentication.
-- [ ] Audit administrative API access.
-- [ ] Implement visitor authentication.
-- [ ] Implement configurable access policies.
-- [ ] Implement IP allowlists.
-- [ ] Implement CIDR restrictions.
+- [x] Audit administrative API access.
+- [x] Implement visitor authentication.
+- [x] Implement configurable access policies.
+- [x] Implement IP allowlists.
+- [x] Implement CIDR restrictions.
 - [x] Implement rate limiting.
 - [x] Implement connection limits.
-- [ ] Implement bandwidth limits.
-- [ ] Implement credential revocation.
-- [ ] Implement credential rotation.
+- [x] Implement bandwidth limits.
+- [x] Implement credential revocation.
+- [x] Implement credential rotation.
 - [ ] Review TLS configuration.
-- [ ] Review secret storage.
+- [x] Review secret storage.
 - [ ] Review public exposure risks.
 - [ ] Document security limitations.
 
@@ -365,21 +365,21 @@ Less urgent: idle session timeout and a "sign out everywhere" action; permission
 
 ### Tasks
 
-- [ ] Resolve open concurrency issues.
-- [ ] Review client/domain association.
-- [ ] Validate HTTP protocol edge cases.
+- [x] Resolve open concurrency issues.
+- [x] Review client/domain association.
+- [x] Validate HTTP protocol edge cases.
 - [ ] Validate WebSocket stability.
 - [ ] Validate TCP forwarding.
-- [ ] Validate SSE.
-- [ ] Validate long-running streams.
-- [ ] Validate large transfers.
-- [ ] Test abrupt disconnects.
-- [ ] Test backend failures.
-- [ ] Test server restarts.
-- [ ] Test database restarts.
-- [ ] Test client reconnection.
+- [x] Validate SSE.
+- [x] Validate long-running streams.
+- [x] Validate large transfers.
+- [x] Test abrupt disconnects.
+- [x] Test backend failures.
+- [x] Test server restarts.
+- [x] Test database restarts.
+- [x] Test client reconnection.
 - [ ] Run stress tests.
-- [ ] Run race detector.
+- [x] Run race detector.
 - [ ] Monitor resource leaks.
 - [ ] Validate prolonged operation.
 
@@ -419,12 +419,12 @@ Less urgent: idle session timeout and a "sign out everywhere" action; permission
 ### Tasks
 
 - [ ] Dashboard redesign.
-- [ ] Domain management.
-- [ ] Client management.
-- [ ] Credential management.
-- [ ] Access policy management.
+- [x] Domain management.
+- [x] Client management.
+- [x] Credential management.
+- [x] Access policy management.
 - [ ] Traffic management.
-- [ ] Connection management.
+- [x] Connection management.
 - [ ] Server health.
 - [ ] Database health.
 - [ ] Request history.
