@@ -72,6 +72,7 @@ func configureRouter(admin *Admin) {
 	r.PATCH(domainNamePath, router.audited("domain.update", targetOf("domainName"), router.updateDomain))
 	r.DELETE(domainNamePath, router.audited("domain.delete", targetOf("domainName"), router.deleteDomain))
 	r.GET(domainNamePath+"/clients", router.listClients)
+	r.POST(domainNamePath+"/key/revoke", router.audited("domain.key_revoke", targetOf("domainName"), router.revokeKey))
 	r.POST(domainNamePath+"/clients/:id/disconnect", router.audited("client.disconnect", targetOf2("domainName", "id"), router.disconnectClient))
 
 	// Visitor authentication: users and API tokens of a domain.

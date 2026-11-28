@@ -89,8 +89,8 @@ The current tunnel authentication protects the connection between the client and
 - [x] Protection against brute-force attempts. (implemented: see README, Autenticación de visitantes)
 - [x] Configurable bandwidth limits. (implemented: per domain and server default; README, Ancho de banda y cuotas; revision.md, item 67)
 - [x] Configurable traffic quotas. (implemented: monthly per domain and server default; README, Ancho de banda y cuotas; revision.md, item 67)
-- [ ] Client credential revocation.
-- [ ] Client credential rotation.
+- [x] Client credential revocation. (`POST /domains/{name}/key/revoke` empties the domain's key; its client is disconnected and refused (401) until a new key is set with Change key; visitors get 502 meanwhile. Audited as `domain.key_revoke`, without the key. The panel's "Revoke key" button asks for the domain name. Checked live: revoke, refusal of the old key, reconnection only with the new key. Tests: `TestRevokeKeyEmptiesItDropsClientAndIsAudited`, `TestRevokedDomainRefusesEveryKey`. Caveat: one server only, as for rotation; section 3.7, item 6)
+- [x] Client credential rotation. (see section 3.4: PATCH `apiKey`, verified live and by tests; one server only, as above)
 - [ ] Domain-level access policies.
 - [ ] Secure handling of secrets.
 - [ ] Security audit of administrative endpoints.

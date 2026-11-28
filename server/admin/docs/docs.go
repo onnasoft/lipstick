@@ -1162,6 +1162,64 @@ const docTemplate = `{
                 }
             }
         },
+        "/domains/{domainName}/key/revoke": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes the domain's key. Its client is disconnected and cannot connect again until a new key is set with a change of key. The domain, its visitors' settings and its traffic history are kept; while the key is revoked, visitors get 502.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "domains"
+                ],
+                "summary": "Revoke a domain's client key",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Domain name",
+                        "name": "domainName",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.statusResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing, expired or invalid session token. Error: 'Unauthorized'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "The domain does not exist. Error: 'Domain not found'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "The key could not be revoked. Error: 'Unable to update domain'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The change was not made: the audit log is not available",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/domains/{domainName}/traffic": {
             "get": {
                 "security": [

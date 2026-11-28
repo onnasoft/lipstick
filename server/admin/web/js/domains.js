@@ -356,10 +356,26 @@
         });
       });
     });
+    var revoke = h("button", { class: "btn btn-danger", type: "button", text: t("Revoke key") });
+    revoke.addEventListener("click", function () {
+      LP.confirm({
+        title: t("Revoke the client key of {domain}?", { domain: dom.name }),
+        text: t("The client is disconnected and cannot connect until you set a new key. Visitors get 502 meanwhile."),
+        confirmLabel: t("Revoke key"),
+        danger: true,
+        typeToConfirm: dom.name
+      }).then(function (ok) {
+        if (!ok) { return; }
+        LP.api("POST", "/domains/" + encodeURIComponent(dom.name) + "/key/revoke").then(function (res) {
+          if (res.ok) { LP.notify("ok", t("Key revoked"), dom.name); reload(); }
+          else { LP.notify("error", t("Could not revoke the key"), LP.errorText(res)); }
+        });
+      });
+    });
     return h("div", { class: "section mt-2 border-t border-line pt-4" }, [
       h("h2", { class: "mb-1", text: t("Client key") }),
       h("p", { class: "muted mb-3 text-[13px]", text: t("Changing it disconnects the client until it uses the new key.") }),
-      h("div", { class: "flex flex-wrap gap-2" }, [key, gen, change])
+      h("div", { class: "flex flex-wrap gap-2" }, [key, gen, change, revoke])
     ]);
   }
 
