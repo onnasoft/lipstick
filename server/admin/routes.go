@@ -28,11 +28,29 @@ type router struct {
 	admin *Admin
 }
 
+// maxAdminBody is the largest request body the admin API reads. Its requests are small JSON
+// objects; anything larger is refused before it is read, so a request cannot fill memory.
+const maxAdminBody = 64 << 10
+
+// bodyLimit refuses a request whose declared body is larger than limit, and caps what is read
+// from a body that declares no size.
+func bodyLimit(limit int64) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.Request.ContentLength > limit {
+			c.AbortWithStatusJSON(http.StatusRequestEntityTooLarge, errorResponse{Error: "request body is too large"})
+			return
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+		c.Next()
+	}
+}
+
 func configureRouter(admin *Admin) {
 	router := &router{admin: admin}
 	r := gin.New()
 	// Every route except the public ones needs a session; see sessionGate.
 	r.Use(router.addressRateGate())
+	r.Use(bodyLimit(maxAdminBody))
 	r.Use(router.sessionGate())
 
 	r.GET("/health", router.health)

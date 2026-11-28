@@ -171,6 +171,12 @@ func (c AppConfig) Validate() error {
 			errs = append(errs, fmt.Errorf("%s: %w", l.name, err))
 			continue
 		}
+		if l.name == "admin.address" {
+			if err := validateLoopbackAddress(l.addr); err != nil {
+				errs = append(errs, fmt.Errorf("%s: %w", l.name, err))
+				continue
+			}
+		}
 		if other, ok := seen[l.addr]; ok {
 			errs = append(errs, fmt.Errorf("%s and %s both use %q", other, l.name, l.addr))
 		}
@@ -227,6 +233,24 @@ func (c AppConfig) Validate() error {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
+}
+
+// validateLoopbackAddress refuses an admin address that other machines can reach. The admin API
+// is protected by its login only, so it stays on the loopback interface; the panel is reached
+// from the server itself.
+func validateLoopbackAddress(addr string) error {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return err
+	}
+	if host == "localhost" {
+		return nil
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || !ip.IsLoopback() {
+		return fmt.Errorf("%q must be on the loopback interface (127.0.0.1 or ::1): the admin API is not meant to be reachable from other machines", addr)
+	}
+	return nil
 }
 
 func validateListenAddress(addr string) error {
