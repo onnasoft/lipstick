@@ -20,6 +20,10 @@ type Settings struct {
 	// sets none. DomainMonthlyQuota is bytes per calendar month, likewise. 0 is unlimited.
 	DomainBandwidth    int64
 	DomainMonthlyQuota int64
+	// VisitorIdleSeconds closes an admitted visitor connection that has carried no data in
+	// either direction for this long, unless a request is waiting for its reply. 0 means the
+	// default (10 minutes); a negative value turns the check off.
+	VisitorIdleSeconds int
 }
 
 // Defaults are generous: a busy office behind one address, or a page that opens many

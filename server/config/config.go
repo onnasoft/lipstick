@@ -596,6 +596,9 @@ type LimitsConfig struct {
 	DomainBandwidth int64 `yaml:"domain_bandwidth_bytes_per_second"`
 	// DomainMonthlyQuota is bytes per calendar month for a domain that sets none; 0 is unlimited.
 	DomainMonthlyQuota int64 `yaml:"domain_monthly_quota_bytes"`
+	// VisitorIdleSeconds closes a visitor connection idle in both directions for this long, unless
+	// a request is waiting for its reply. 0 is the default (600); a negative value turns it off.
+	VisitorIdleSeconds int `yaml:"visitor_idle_seconds"`
 }
 
 // validateLimits refuses values that cannot mean anything, such as a negative rate, or

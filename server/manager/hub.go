@@ -107,6 +107,10 @@ type NetworkHub struct {
 	// requests receives the requests that clients report.
 	requests *RequestLog
 
+	// idleTimeout closes an admitted visitor connection that is silent in both directions with no
+	// request waiting for its reply; 0 disables it. See visitorIdle.
+	idleTimeout time.Duration
+
 	// onIdle runs in the hub loop when the last client leaves. The manager uses
 	// it to forget the hub.
 	onIdle func()
@@ -202,6 +206,11 @@ func (hub *NetworkHub) syncConnections(pipe net.Conn, destination net.Conn) {
 	// answered with 504 by the reply loop below.
 	var requestAt atomic.Int64
 	var answered atomic.Bool
+	// lastActive is when data last moved in either direction. A connection silent for
+	// idleTimeout with no request waiting is closed; see the poll loop below.
+	var lastActive atomic.Int64
+	lastActive.Store(time.Now().UnixNano())
+	idleClosed := false
 
 	// visitor -> tunnel
 	go func() {
@@ -211,6 +220,7 @@ func (hub *NetworkHub) syncConnections(pipe net.Conn, destination net.Conn) {
 			n, err := pipe.Read(buffer)
 			if n > 0 {
 				requestAt.Store(time.Now().UnixNano())
+				lastActive.Store(time.Now().UnixNano())
 				answered.Store(false)
 				hub.pace(n)
 				written, werr := destination.Write(buffer[:n])
@@ -236,6 +246,7 @@ func (hub *NetworkHub) syncConnections(pipe net.Conn, destination net.Conn) {
 		destination.SetReadDeadline(time.Now().Add(backendPollInterval))
 		n, err := destination.Read(buffer)
 		if n > 0 {
+			lastActive.Store(time.Now().UnixNano())
 			// The first byte of a reply to the visitor's latest request: the time it took.
 			if !answered.Swap(true) && requestAt.Load() != 0 {
 				connectionLatency.Observe(hub.HubName, time.Since(time.Unix(0, requestAt.Load())).Seconds())
@@ -252,13 +263,25 @@ func (hub *NetworkHub) syncConnections(pipe net.Conn, destination net.Conn) {
 			}
 		}
 		if err != nil {
-			if isTimeout(err) && !answered.Load() && time.Since(time.Unix(0, requestAt.Load())) > backendResponseTimeout {
+			// Only a request that was actually sent can time out: with none, requestAt is zero.
+			if isTimeout(err) && requestAt.Load() != 0 && !answered.Load() && time.Since(time.Unix(0, requestAt.Load())) > backendResponseTimeout {
 				logger.Default.With("domain", hub.HubName, "timeout", backendResponseTimeout.String()).Info("backend did not answer in time; visitor gets 504")
 				backendTimeouts.Add(1)
+				pipe.SetWriteDeadline(time.Now().Add(visitorWriteTimeout))
 				fmt.Fprint(pipe, helper.GatewayTimeoutResponse)
 				break
 			}
 			if isTimeout(err) {
+				// Silent in both directions for too long, with no request waiting for its
+				// reply: the visitor is gone or idle. A request in flight is not idle; the
+				// 504 above answers it when the backend stays silent.
+				inFlight := requestAt.Load() != 0 && !answered.Load()
+				if hub.idleTimeout > 0 && !inFlight && time.Since(time.Unix(0, lastActive.Load())) > hub.idleTimeout {
+					logger.Default.With("domain", hub.HubName, "idle", hub.idleTimeout.String()).Info("visitor connection idle; closed")
+					visitorIdleCloses.Add(1)
+					idleClosed = true
+					break
+				}
 				continue
 			}
 			break
@@ -266,11 +289,17 @@ func (hub *NetworkHub) syncConnections(pipe net.Conn, destination net.Conn) {
 	}
 	destination.SetReadDeadline(time.Time{})
 
-	// The client finished its reply: tell the visitor, and give it a bounded
-	// time to finish sending before the session is closed.
-	helper.CloseWrite(pipe)
-	pipe.SetReadDeadline(time.Now().Add(relayDrainTimeout))
-	<-toTunnel
+	if idleClosed {
+		// Nothing is owed in either direction: close the visitor now, without the drain wait.
+		pipe.Close()
+		<-toTunnel
+	} else {
+		// The client finished its reply: tell the visitor, and give it a bounded
+		// time to finish sending before the session is closed.
+		helper.CloseWrite(pipe)
+		pipe.SetReadDeadline(time.Now().Add(relayDrainTimeout))
+		<-toTunnel
+	}
 
 	logger.Default.Debug("Connection data usage:",
 		"origin → destination:", originToDest, "bytes,",

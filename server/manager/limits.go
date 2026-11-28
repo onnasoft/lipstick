@@ -13,6 +13,22 @@ import (
 )
 
 // ConfigureLimits replaces the visitor limits. It is called once at startup.
+// defaultVisitorIdle is how long an admitted visitor connection may stay silent in both
+// directions, with no request waiting for a reply, before the server closes it.
+const defaultVisitorIdle = 10 * time.Minute
+
+// visitorIdle returns the idle timeout of visitor connections; 0 disables it.
+func (manager *Manager) visitorIdle() time.Duration {
+	switch s := manager.settings.VisitorIdleSeconds; {
+	case s == 0:
+		return defaultVisitorIdle
+	case s < 0:
+		return 0
+	default:
+		return time.Duration(s) * time.Second
+	}
+}
+
 func (manager *Manager) ConfigureLimits(s limits.Settings) {
 	manager.settings = s
 	manager.visitors = limits.NewVisitors(s, nil)

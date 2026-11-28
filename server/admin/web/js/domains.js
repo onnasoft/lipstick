@@ -284,6 +284,8 @@
       h("label", { class: "checkbox" }, [multi, h("span", { text: t("Allow several connections from the client") })]),
       h("label", { class: "checkbox" }, [pass, h("span", { text: dom.authLatched ? t("TLS passthrough (cannot be turned on while visitors are restricted)") : t("TLS passthrough") })]),
       LP.field(t("Allowed networks"), cidrs, t("Empty = anyone.")).node,
+      // With passthrough the server cannot read the requests, so it cannot limit or audit them.
+      dom.passthrough ? h("p", { class: "muted text-[13px] border-l-2 border-line pl-3", role: "note", text: t("Passthrough: this server cannot see the HTTP requests inside the encrypted connection, so it limits connections only, not requests, and records no request content. If you need per-request limits or audit, put a reverse proxy that terminates TLS (for example nginx) in front of the service, and manage them there.") }) : null,
       h("div", { class: "flex items-center justify-between gap-3" }, [status, save])
     ]);
     form.addEventListener("submit", function (event) {

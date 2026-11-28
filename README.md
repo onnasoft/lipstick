@@ -643,6 +643,8 @@ El servidor limita a los visitantes y a la admin API para que un cliente o un at
 - El uso del mes sale de la base de datos y se cachea 10 segundos, así que todos los servidores de un cluster cuentan lo mismo, con un retraso de hasta unos 5 segundos. Si la base no responde, la cuota no se aplica y el log lo dice.
 - El ancho de banda se aplica por servidor: en un cluster, un dominio puede usar hasta su tasa en cada servidor.
 
+- **Conexiones inactivas:** una conexión de visitante admitida que no lleva datos en ninguna dirección durante `visitor_idle_seconds` (por defecto `600`) se cierra, para que no ocupe su slot para siempre. Una petición que espera respuesta no cuenta como inactiva: la responde el `504` a los 60 segundos. Un WebSocket o un stream sin tráfico durante más tiempo se cortaría; sube el valor o pon `-1` para desactivarlo.
+
 - **Lo que no cuenta:** las peticiones dentro de una conexión HTTP que se mantiene abierta. El servidor reenvía los bytes sin leer cada petición, así que el límite de tasa cuenta conexiones. Un visitante que haga muchas peticiones por una sola conexión no se limita por esa vía.
 - **Por servidor:** en un cluster, cada servidor aplica sus propios límites. Un visitante que reparta sus conexiones entre servidores puede superar el límite combinado.
 - **Memoria acotada:** la tabla de IP y de dominios tiene un máximo. Si está llena y no libera claves inactivas, una IP nueva se rechaza.

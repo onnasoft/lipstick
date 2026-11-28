@@ -76,7 +76,9 @@ func (d *domainEvents) samples(which map[string]int64) []metrics.Sample {
 
 var (
 	backendTimeouts atomic.Int64 // visitor requests answered 504 because the backend was silent
-	tunnelsOpened   atomic.Int64 // tunnel connections accepted from clients
+	// visitorIdleCloses counts admitted visitor connections closed for being idle.
+	visitorIdleCloses atomic.Int64
+	tunnelsOpened     atomic.Int64 // tunnel connections accepted from clients
 )
 
 // Metrics returns the server's families for /metrics. Each value is read when asked,
@@ -124,6 +126,7 @@ func (manager *Manager) Metrics() []metrics.Family {
 		{Name: "lipstick_visitor_refusals_total", Help: "Visitor connections refused, by reason.", Type: metrics.Counter, Samples: refusals},
 		{Name: "lipstick_http_responses_total", Help: "HTTP responses to visitors, by status class.", Type: metrics.Counter, Samples: responses},
 		{Name: "lipstick_backend_timeouts_total", Help: "Visitor requests answered 504 because the backend stayed silent.", Type: metrics.Counter, Samples: []metrics.Sample{{Value: float64(backendTimeouts.Load())}}},
+		{Name: "lipstick_visitor_idle_closes_total", Help: "Visitor connections closed because they were idle with no request waiting.", Type: metrics.Counter, Samples: []metrics.Sample{{Value: float64(visitorIdleCloses.Load())}}},
 		{Name: "lipstick_tunnels_opened_total", Help: "Tunnel connections accepted from clients.", Type: metrics.Counter, Samples: []metrics.Sample{{Value: float64(tunnelsOpened.Load())}}},
 		{Name: "lipstick_connection_latency_seconds", Help: "Time from a visitor's request to the first byte of the reply, per domain.", Type: metrics.Histogram, Samples: connectionLatency.Samples()},
 		{Name: "lipstick_tunnel_latency_seconds", Help: "Round trip of each tunnel session, per domain, measured with a ping every few seconds.", Type: metrics.Histogram, Samples: tunnelLatency.Samples()},

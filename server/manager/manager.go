@@ -121,6 +121,7 @@ func (m *Manager) getOrCreateHub(domain string) *NetworkHub {
 
 	hub := NewNetworkHub(domain, m.trafficManager, 64*1024)
 	hub.pacer = limits.NewPacer(m.bandwidthFor(domain), nil)
+	hub.idleTimeout = m.visitorIdle()
 	hub.route = m.routeVisitor
 	hub.requests = m.reqlog
 	// When the hub stops for lack of clients, forget it. CompareAndDelete leaves

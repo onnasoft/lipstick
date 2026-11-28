@@ -106,6 +106,7 @@
     "Require credentials": "Exigir credenciales",
     "Visitors must present credentials": "Los visitantes deben presentar credenciales",
     "Could not require credentials": "No se pudieron exigir credenciales",
+    "Passthrough: this server cannot see the HTTP requests inside the encrypted connection, so it limits connections only, not requests, and records no request content. If you need per-request limits or audit, put a reverse proxy that terminates TLS (for example nginx) in front of the service, and manage them there.": "Passthrough: este servidor no puede ver las peticiones HTTP dentro de la conexión cifrada, así que solo limita conexiones, no peticiones, y no registra el contenido de las peticiones. Si necesitas límites por petición o auditoría, pon delante del servicio un proxy que termine TLS (por ejemplo nginx) y gestiónalos ahí.",
     "Could not delete it": "No se pudo borrar",
     "Could not remove it": "No se pudo quitar",
     "Could not rotate it": "No se pudo rotar",
