@@ -57,6 +57,9 @@ type DatabaseConfig struct {
 	Password string `yaml:"password"`
 	Database string `yaml:"database"`
 	SSLMode  string `yaml:"ssl_mode"`
+	// BackupDir receives the copy of the database taken before migrations change it.
+	// Empty means "backups", relative to the working directory.
+	BackupDir string `yaml:"backup_dir"`
 }
 
 // SecretsConfig says where the key that encrypts client keys and visitor secrets is kept.

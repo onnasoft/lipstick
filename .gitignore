@@ -15,3 +15,5 @@ graphify-out
 
 # Encryption key of the server's stored secrets: never commit it
 secret.key
+# Copies of the database taken before migrations: they hold the data, never commit them
+server/backups/

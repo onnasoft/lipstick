@@ -36,6 +36,7 @@ database:
   password: "change-me"   # CAMBIAR
   database: "app_db"
   ssl_mode: "disable"     # disable, allow, prefer, require, verify-ca o verify-full
+  backup_dir: backups        # copia de la base antes de aplicar migraciones; ruta relativa al directorio de trabajo
 
 # Servidor NATS, usado para entregar los tickets a los clientes.
 nats:
