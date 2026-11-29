@@ -9,7 +9,7 @@ import (
 )
 
 func newTestCluster(self string) *cluster {
-	return &cluster{advertise: self, peers: make(map[string]map[string]time.Time)}
+	return &cluster{advertise: self, peers: make(map[string]map[string]peerState)}
 }
 
 // A server that reported sessions is a peer, while a server that reported none is not.

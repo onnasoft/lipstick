@@ -155,6 +155,9 @@ func main() {
 	}
 	admin := admin.SetupAdmin(conf.Admin.Address, auth.MakeAdminStore(), tlsConfig)
 	admin.SetDomainChangedHook(manager.DomainChanged)
+	// A server that fails a dependency check (database, NATS) or is shutting down says so in its
+	// presence, and the others send it visits only when no ready server holds the domain.
+	manager.SetHealth(func() bool { return len(admin.Unready()) == 0 })
 	admin.SetServerInfo(version, started)
 	// The state of every server goes to the database, and the admin reads it back from
 	// there, so any server of a cluster answers with the same numbers.

@@ -45,6 +45,9 @@ type presenceMsg struct {
 	Server   string `json:"server"`
 	Domain   string `json:"domain"`
 	Sessions int    `json:"sessions"`
+	// Unready is set by a server whose health check fails. A server that does not say it is
+	// unready, including an older one, is taken as ready.
+	Unready bool `json:"unready,omitempty"`
 }
 
 // cluster is the state of this server in its cluster.
@@ -53,7 +56,7 @@ type cluster struct {
 	tls       *tls.Config // trust for dialing the other servers
 
 	mu    sync.Mutex
-	peers map[string]map[string]time.Time // domain -> server -> last presence
+	peers map[string]map[string]peerState // domain -> server -> last presence
 	// turns counts the visits per domain, so each visit starts with the next holder. See candidatesFor.
 	turns sync.Map // domain -> *atomic.Uint64
 
@@ -74,9 +77,9 @@ func (c *cluster) observe(m presenceMsg, now time.Time) {
 		return
 	}
 	if c.peers[m.Domain] == nil {
-		c.peers[m.Domain] = make(map[string]time.Time)
+		c.peers[m.Domain] = make(map[string]peerState)
 	}
-	c.peers[m.Domain][m.Server] = now
+	c.peers[m.Domain][m.Server] = peerState{seen: now, unready: m.Unready}
 }
 
 // peerFor returns the other server that most recently reported sessions for
@@ -89,45 +92,62 @@ func (c *cluster) peerFor(domain string, now time.Time) (string, bool) {
 	return peers[0], true
 }
 
-// peersFor returns every server that recently reported a session for domain, freshest first. A
-// visit tries them in this order, so a server that cannot take it does not stop the others.
-func (c *cluster) peersFor(domain string, now time.Time) []string {
+// peerState is what a peer last said about a domain.
+type peerState struct {
+	seen    time.Time
+	unready bool
+}
+
+// freshPeers returns the servers that recently reported a session for domain, freshest first, split
+// into the ready ones and the unready ones. Each list keeps the freshest-first order.
+func (c *cluster) freshPeers(domain string, now time.Time) (ready, unready []string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	type seenPeer struct {
 		server string
-		seen   time.Time
+		state  peerState
 	}
 	var fresh []seenPeer
-	for server, seen := range c.peers[domain] {
-		if now.Sub(seen) > presenceTTL {
+	for server, st := range c.peers[domain] {
+		if now.Sub(st.seen) > presenceTTL {
 			delete(c.peers[domain], server)
 			continue
 		}
-		fresh = append(fresh, seenPeer{server, seen})
+		fresh = append(fresh, seenPeer{server, st})
 	}
-	sort.Slice(fresh, func(i, j int) bool { return fresh[i].seen.After(fresh[j].seen) })
-	out := make([]string, 0, len(fresh))
+	sort.Slice(fresh, func(i, j int) bool { return fresh[i].state.seen.After(fresh[j].state.seen) })
 	for _, p := range fresh {
-		out = append(out, p.server)
+		if p.state.unready {
+			unready = append(unready, p.server)
+		} else {
+			ready = append(ready, p.server)
+		}
 	}
-	return out
+	return ready, unready
 }
 
-// candidatesFor returns the holders of domain in the order a visit tries them: the freshest holder
-// is not always first. Each visit starts one holder further on, so visits are shared across the
-// holders in turn, and the rest of the order (for failover) follows the start.
+// peersFor returns every server that recently reported a session for domain, ready ones first and
+// then unready ones, each freshest first. A visit tries them in this order.
+func (c *cluster) peersFor(domain string, now time.Time) []string {
+	ready, unready := c.freshPeers(domain, now)
+	return append(ready, unready...)
+}
+
+// candidatesFor returns the holders of domain in the order a visit tries them. The ready holders
+// come first, and each visit starts one ready holder further on, so visits are shared across them in
+// turn; the rest of the order (for failover) follows the start. The unready holders come last.
 func (c *cluster) candidatesFor(domain string, now time.Time) []string {
-	fresh := c.peersFor(domain, now)
-	if len(fresh) <= 1 {
-		return fresh
+	ready, unready := c.freshPeers(domain, now)
+	if len(ready) > 1 {
+		v, _ := c.turns.LoadOrStore(domain, &atomic.Uint64{})
+		start := int((v.(*atomic.Uint64).Add(1) - 1) % uint64(len(ready)))
+		rotated := make([]string, 0, len(ready))
+		rotated = append(rotated, ready[start:]...)
+		rotated = append(rotated, ready[:start]...)
+		ready = rotated
 	}
-	v, _ := c.turns.LoadOrStore(domain, &atomic.Uint64{})
-	start := int((v.(*atomic.Uint64).Add(1) - 1) % uint64(len(fresh)))
-	out := make([]string, 0, len(fresh))
-	out = append(out, fresh[start:]...)
-	out = append(out, fresh[:start]...)
-	return out
+	// The unready ones come last: a visit still tries them when no ready server can take it.
+	return append(ready, unready...)
 }
 
 // PresenceBus carries presence messages between the servers of a cluster. NATS
@@ -171,7 +191,7 @@ func (manager *Manager) StartCluster(conf config.ClusterConfig, tlsConfig *tls.C
 	c := &cluster{
 		advertise: conf.AdvertiseAddress,
 		tls:       &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
-		peers:     make(map[string]map[string]time.Time),
+		peers:     make(map[string]map[string]peerState),
 		relays:    make(map[string]*relaySession),
 	}
 	if err := bus.SubscribeBroadcast(presenceSubject, func(data []byte) {
@@ -234,7 +254,7 @@ func (manager *Manager) publishPresence(bus PresenceBus) {
 			if n == 0 {
 				return true
 			}
-			data, err := json.Marshal(presenceMsg{Server: manager.cluster.advertise, Domain: key.(string), Sessions: n})
+			data, err := json.Marshal(presenceMsg{Server: manager.cluster.advertise, Domain: key.(string), Sessions: n, Unready: !manager.healthy()})
 			if err == nil {
 				err = bus.Publish(presenceSubject, data)
 			}
@@ -547,4 +567,19 @@ func (manager *Manager) announceDomainChange(domain string) {
 	if err != nil {
 		logger.Default.Error("Cannot announce a domain change to the cluster:", err)
 	}
+}
+
+// SetHealth sets the check that says whether this server is ready to take visits. It is called on
+// every presence report; a server that fails it is given visits only when no ready server holds the
+// domain. Without a check the server is taken as ready.
+func (manager *Manager) SetHealth(ready func() bool) {
+	manager.health = ready
+}
+
+// healthy reports whether this server is ready, by its check.
+func (manager *Manager) healthy() bool {
+	if manager.health == nil {
+		return true
+	}
+	return manager.health()
 }

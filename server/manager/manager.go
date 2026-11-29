@@ -85,6 +85,7 @@ type Manager struct {
 	persist        *persister
 	nodeStop       chan struct{} // closes to stop publishing this server's state, see nodestatus.go
 	statusDB       *gorm.DB      // where the cluster status is published, see StartNodeStatus
+	health         func() bool   // whether this server is ready to take visits, see SetHealth
 	nodeDone       chan struct{}
 	nonces         nonceCache
 	cluster        *cluster         // nil on a single server

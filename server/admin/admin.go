@@ -125,6 +125,13 @@ func (a *Admin) SetReadiness(fn func() []string) {
 	a.readiness = fn
 }
 
+// Unready returns the conditions that are not met right now: the readiness reasons and every
+// dependency check that is down. Empty means the server is ready. It is read by the cluster, so a
+// server that is not ready is not given visits while a ready one can take them.
+func (a *Admin) Unready() []string {
+	return (&router{admin: a}).unreadyReasons(false)
+}
+
 // SetMetricsSource sets what /metrics reports. Without one, /metrics answers 503.
 func (a *Admin) SetMetricsSource(fn func() []metrics.Family) {
 	a.metrics = fn
