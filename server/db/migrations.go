@@ -34,6 +34,7 @@ var migrations = []migration{
 	{4, "admin sessions record when they were last used", sessionLastUse},
 	{5, "wrong-password counts are kept in the database, shared by every server", loginFailuresTable},
 	{6, "tunnel clients are published by every server, for the cluster view", nodeClientsTable},
+	{7, "one traffic row per domain and day, shared by every server", dailyConsumptionUnique},
 }
 
 // backupFunc takes a copy of the database before schema changes are applied to a database that
@@ -233,4 +234,41 @@ func loginFailuresTable(tx *gorm.DB) error {
 // nodeClientsTable creates the table of connected clients per server. Idempotent.
 func nodeClientsTable(tx *gorm.DB) error {
 	return tx.AutoMigrate(&NodeClient{})
+}
+
+// dailyConsumptionUnique makes a domain and a day one row. Rows that two servers created for the same
+// day are merged first: the bytes of each group go to its first row, and the others are removed, so no
+// byte is lost. Idempotent.
+func dailyConsumptionUnique(tx *gorm.DB) error {
+	if !tx.Migrator().HasTable(&DailyConsumption{}) {
+		return nil
+	}
+	if tx.Migrator().HasIndex(&DailyConsumption{}, "idx_daily_domain_date") {
+		return nil
+	}
+	var rows []DailyConsumption
+	if err := tx.Order("id").Find(&rows).Error; err != nil {
+		return err
+	}
+	type key struct {
+		domain string
+		day    string
+	}
+	first := map[key]int{} // key -> index in rows of the row that is kept
+	for i, r := range rows {
+		k := key{r.Domain, r.Date.Format("2006-01-02")}
+		if j, ok := first[k]; ok {
+			rows[j].BytesUsed += r.BytesUsed
+			if err := tx.Model(&DailyConsumption{}).Where("id = ?", rows[j].ID).
+				Update("bytes_used", rows[j].BytesUsed).Error; err != nil {
+				return err
+			}
+			if err := tx.Delete(&DailyConsumption{}, r.ID).Error; err != nil {
+				return err
+			}
+			continue
+		}
+		first[k] = i
+	}
+	return tx.Migrator().CreateIndex(&DailyConsumption{}, "idx_daily_domain_date")
 }

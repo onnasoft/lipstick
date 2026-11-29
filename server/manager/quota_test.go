@@ -30,11 +30,24 @@ func quotaManager(t *testing.T, domain auth.Domain, defaultQuota int64) (*Manage
 	return m, conn
 }
 
+// addUsage adds bytes to the day's row of a domain, as the traffic counter does: one row per domain
+// and day, so a second call adds to the first.
 func addUsage(t *testing.T, conn *gorm.DB, domain string, bytes int64) {
 	t.Helper()
 	now := time.Now()
-	row := db.DailyConsumption{Domain: domain, Date: now.Truncate(24 * time.Hour), Month: now.Format("2006-01"), BytesUsed: bytes}
-	if err := conn.Create(&row).Error; err != nil {
+	day := now.Truncate(24 * time.Hour)
+	var row db.DailyConsumption
+	err := conn.Where("domain = ? AND date = ?", domain, day).First(&row).Error
+	if err == gorm.ErrRecordNotFound {
+		if err := conn.Create(&db.DailyConsumption{Domain: domain, Date: day, Month: now.Format("2006-01"), BytesUsed: bytes}).Error; err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Model(&row).Update("bytes_used", row.BytesUsed+bytes).Error; err != nil {
 		t.Fatal(err)
 	}
 }

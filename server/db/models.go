@@ -55,9 +55,10 @@ type VisitorToken struct {
 }
 
 type DailyConsumption struct {
-	ID        uint      `gorm:"primary_key"`
-	Domain    string    `gorm:"not null;index"`
-	Date      time.Time `gorm:"type:date;not null"`
+	ID uint `gorm:"primary_key"`
+	// One row per domain and day. Every server of a cluster adds to the same row, so the key is unique.
+	Domain    string    `gorm:"not null;uniqueIndex:idx_daily_domain_date"`
+	Date      time.Time `gorm:"type:date;not null;uniqueIndex:idx_daily_domain_date"`
 	Month     string    `gorm:"type:varchar(7);not null;index"`
 	BytesUsed int64     `gorm:"not null;default:0"`
 	CreatedAt time.Time

@@ -7,6 +7,7 @@ import (
 	"github.com/OnnaSoft/lipstick/server/config"
 	"github.com/OnnaSoft/lipstick/server/db"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // updateDatabase adds bytes to today's counter of a domain. It returns an error
@@ -21,30 +22,26 @@ func (tm *TrafficManager) updateDatabase(domain string, traffic int64) error {
 	if err != nil {
 		return fmt.Errorf("cannot connect to database: %w", err)
 	}
+	return addDailyBytes(connection, domain, traffic, time.Now())
+}
 
-	today := time.Now().Truncate(24 * time.Hour)
-	month := today.Format("2006-01")
-
-	var dailyConsumption db.DailyConsumption
-	err = connection.Where("domain = ? AND date = ?", domain, today).First(&dailyConsumption).Error
-	if err != nil {
-		if err != gorm.ErrRecordNotFound {
-			return fmt.Errorf("cannot query daily consumption: %w", err)
-		}
-		newConsumption := db.DailyConsumption{
-			Domain:    domain,
-			Date:      today,
-			Month:     month,
-			BytesUsed: traffic,
-		}
-		if err := connection.Create(&newConsumption).Error; err != nil {
-			return fmt.Errorf("cannot create daily consumption: %w", err)
-		}
-		return nil
+// addDailyBytes adds bytes to the day's row of a domain, creating the row if it is the first traffic of
+// the day. It is one statement: two servers adding at the same time both land in the one row, because
+// the row is unique per domain and day, and neither server reads the other's number first.
+func addDailyBytes(connection *gorm.DB, domain string, traffic int64, now time.Time) error {
+	today := now.Truncate(24 * time.Hour)
+	row := db.DailyConsumption{
+		Domain:    domain,
+		Date:      today,
+		Month:     today.Format("2006-01"),
+		BytesUsed: traffic,
 	}
-
-	if err := connection.Model(&dailyConsumption).Update("bytes_used", gorm.Expr("bytes_used + ?", traffic)).Error; err != nil {
-		return fmt.Errorf("cannot update daily consumption: %w", err)
+	err := connection.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "domain"}, {Name: "date"}},
+		DoUpdates: clause.Assignments(map[string]any{"bytes_used": gorm.Expr("daily_consumptions.bytes_used + ?", traffic)}),
+	}).Create(&row).Error
+	if err != nil {
+		return fmt.Errorf("cannot add to daily consumption: %w", err)
 	}
 	return nil
 }
