@@ -1,6 +1,6 @@
 # Build stage: compile the server only. The client is built separately, on the
 # machine where the local service runs.
-FROM golang:1.25-bookworm AS build
+FROM golang:1.26-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

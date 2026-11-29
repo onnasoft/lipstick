@@ -1,0 +1,67 @@
+# Release pipeline. A release is a pushed tag v*. Every release is gated by the same checks:
+# the tests, and govulncheck, which fails the build on any vulnerability the code can reach.
+# The scan also runs weekly, because new advisories are published for code that did not change.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    name: dependency scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # Pinned: the scanner version is part of the gate, so it does not change under a release.
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+      # Fails (exit 3) when a vulnerable function is reachable from this code.
+      - name: Scan
+        run: govulncheck ./...
+
+  test:
+    name: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./... -count=1
+
+  release:
+    name: build and publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [govulncheck, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build the server and the client
+        run: |
+          CGO_ENABLED=0 go build -trimpath -o dist/lipstickd ./server
+          CGO_ENABLED=0 go build -trimpath -o dist/lipstick ./client
+          (cd dist && sha256sum lipstickd lipstick > SHA256SUMS)
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/lipstickd
+            dist/lipstick
+            dist/SHA256SUMS
