@@ -18,6 +18,7 @@ import (
 	"github.com/OnnaSoft/lipstick/server/limits"
 	"github.com/OnnaSoft/lipstick/server/traffic"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type request struct {
@@ -83,6 +84,7 @@ type Manager struct {
 	reqlog         *RequestLog
 	persist        *persister
 	nodeStop       chan struct{} // closes to stop publishing this server's state, see nodestatus.go
+	statusDB       *gorm.DB      // where the cluster status is published, see StartNodeStatus
 	nodeDone       chan struct{}
 	nonces         nonceCache
 	cluster        *cluster         // nil on a single server

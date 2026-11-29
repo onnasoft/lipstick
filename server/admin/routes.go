@@ -94,6 +94,7 @@ func configureRouter(admin *Admin) {
 	r.GET(domainNamePath+"/clients", router.listClients)
 	r.GET(domainNamePath+"/quota", router.getQuota)
 	r.GET("/limits", router.getLimits)
+	r.GET(domainNamePath+"/clients/cluster", router.listClusterClients)
 	r.POST(domainNamePath+"/key/revoke", router.audited("domain.key_revoke", targetOf("domainName"), router.revokeKey))
 	r.POST(domainNamePath+"/clients/:id/disconnect", router.audited("client.disconnect", targetOf2("domainName", "id"), router.disconnectClient))
 

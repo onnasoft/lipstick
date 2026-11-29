@@ -172,7 +172,8 @@
         LP.api("GET", "/domains/" + encodeURIComponent(name) + "/traffic?from=" + from + "&to=" + to),
         LP.api("GET", "/domains/" + encodeURIComponent(name) + "/clients"),
         LP.api("GET", "/domains/" + encodeURIComponent(name) + "/quota"),
-        LP.api("GET", "/limits")
+        LP.api("GET", "/limits"),
+        LP.api("GET", "/domains/" + encodeURIComponent(name) + "/clients/cluster")
       ]).then(function (all) {
         if (!all[0].ok) { throw new Error("domain"); }
         var stats = all[1].ok ? domainStatsIndex(all[1].data)[name] : null;
@@ -182,7 +183,8 @@
           traffic: all[2].ok ? all[2].data.consumptions || [] : [],
           clients: all[3].ok && Array.isArray(all[3].data) ? all[3].data : [],
           quota: all[4].ok ? all[4].data : null,
-          limits: all[5].ok ? all[5].data : null
+          limits: all[5].ok ? all[5].data : null,
+          cluster: all[6].ok && all[6].data && all[6].data.clustered ? all[6].data.clients : null
         };
       });
     }, function (d) {
@@ -236,6 +238,7 @@
       ]));
 
       root.appendChild(clientsCard(dom, d.clients, reload));
+      if (d.cluster) { root.appendChild(clusterClientsCard(d.cluster)); }
       root.appendChild(settingsCard(dom, reload));
       root.appendChild(dangerCard(dom));
     });
@@ -275,6 +278,35 @@
 
   // clientsCard lists the tunnel clients of the domain connected to this server, and can
   // disconnect one. The client reconnects on its own, so this is a way to make it reconnect.
+  // clusterClientsCard lists the clients of the domain on every server of the cluster. Only the
+  // clients of this server can be disconnected here; the others are disconnected on their own server.
+  function clusterClientsCard(clients) {
+    var rows = clients.map(function (c) {
+      return h("tr", { class: "tr" }, [
+        h("td", { class: "td mono", text: c.node }),
+        h("td", { class: "td mono", text: c.ip || "—" }),
+        h("td", { class: "td", text: new Date(c.connectedAt).toLocaleString() }),
+        h("td", { class: "td", text: formatDuration(Date.now() - new Date(c.connectedAt).getTime()) }),
+        h("td", { class: "td" }, [c.local ? LP.badge(t("this server"), "accent") : LP.badge(t("another server"), "")])
+      ]);
+    });
+    if (rows.length === 0) {
+      rows.push(h("tr", { class: "tr" }, [h("td", { class: "td", colspan: 5, text: t("No client connected to any server of the cluster.") })]));
+    }
+    return h("div", { class: "card mt-4" }, [
+      h("div", { class: "card-head" }, [
+        h("div", null, [
+          h("h2", { text: t("Connected clients across the cluster") }),
+          h("p", { class: "muted text-[13px]", text: t("Every server that reported in the last 20 seconds. A server that stops reporting drops out.") })
+        ])
+      ]),
+      h("table", { class: "table" }, [
+        h("thead", null, [h("tr", null, [h("th", { text: t("Server") }), h("th", { text: t("IP") }), h("th", { text: t("Connected since") }), h("th", { text: t("Connected for") }), h("th", { text: t("Where") })])]),
+        h("tbody", null, rows)
+      ])
+    ]);
+  }
+
   function clientsCard(dom, clients, reload) {
     var rows = clients.map(function (c) {
       var kick = h("button", { class: "btn btn-sm btn-danger", type: "button", text: t("Disconnect") });

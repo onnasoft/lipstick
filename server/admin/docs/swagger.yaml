@@ -23,6 +23,36 @@ definitions:
         example: operador
         type: string
     type: object
+  admin.clusterClientView:
+    properties:
+      address:
+        example: 203.0.113.7:51422
+        type: string
+      connectedAt:
+        type: string
+      id:
+        example: 3
+        type: integer
+      ip:
+        example: 203.0.113.7
+        type: string
+      local:
+        description: Local is true for a client connected to this server, the only
+          ones this server can disconnect.
+        type: boolean
+      node:
+        example: server-a:5051
+        type: string
+    type: object
+  admin.clusterClientsView:
+    properties:
+      clients:
+        items:
+          $ref: '#/definitions/admin.clusterClientView'
+        type: array
+      clustered:
+        type: boolean
+    type: object
   admin.createAccountBody:
     properties:
       password:
@@ -1170,6 +1200,42 @@ paths:
       security:
       - BearerAuth: []
       summary: Disconnect one client of a domain
+      tags:
+      - domains
+  /domains/{domainName}/clients/cluster:
+    get:
+      description: 'Every tunnel client of the domain, on every server that reported
+        recently, with the server it is connected to. "local" marks the clients of
+        this server. A server that stops reporting drops out within about 20 seconds.
+        Read-only: a client is disconnected on the server it is connected to.'
+      parameters:
+      - description: Domain name
+        in: path
+        name: domainName
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.clusterClientsView'
+        "401":
+          description: 'Missing, expired or invalid session token. Error: ''Unauthorized'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+        "404":
+          description: 'The domain does not exist. Error: ''Domain not found'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+        "503":
+          description: The clients of the cluster could not be read
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: The clients of a domain across the cluster
       tags:
       - domains
   /domains/{domainName}/disable:

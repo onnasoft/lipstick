@@ -33,6 +33,7 @@ var migrations = []migration{
 	{3, "visitor users lose password_hash", dropVisitorPasswordHash},
 	{4, "admin sessions record when they were last used", sessionLastUse},
 	{5, "wrong-password counts are kept in the database, shared by every server", loginFailuresTable},
+	{6, "tunnel clients are published by every server, for the cluster view", nodeClientsTable},
 }
 
 // backupFunc takes a copy of the database before schema changes are applied to a database that
@@ -227,4 +228,9 @@ func sessionLastUse(tx *gorm.DB) error {
 // loginFailuresTable creates the table of wrong-password counts. Idempotent.
 func loginFailuresTable(tx *gorm.DB) error {
 	return tx.AutoMigrate(&AdminLoginFailure{})
+}
+
+// nodeClientsTable creates the table of connected clients per server. Idempotent.
+func nodeClientsTable(tx *gorm.DB) error {
+	return tx.AutoMigrate(&NodeClient{})
 }

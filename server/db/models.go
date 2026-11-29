@@ -111,6 +111,18 @@ type AdminLoginFailure struct {
 	LockedUntil *time.Time
 }
 
+// NodeClient is one tunnel client connected to one server, published for the whole cluster. A
+// server replaces its rows on every report, so a row is as fresh as its server's last report.
+type NodeClient struct {
+	NodeID      string    `gorm:"primaryKey;size:191"`
+	Domain      string    `gorm:"primaryKey;size:255;index"`
+	ClientID    uint64    `gorm:"primaryKey"`
+	Address     string    `gorm:"not null;size:255"`
+	IP          string    `gorm:"not null;size:64"`
+	ConnectedAt time.Time `gorm:"not null"`
+	UpdatedAt   time.Time `gorm:"not null;index"`
+}
+
 // NodeStatus is the state one server reports for one domain, every few seconds. The
 // rows of all servers in a cluster together give the state of the cluster, so any
 // server's admin API answers the same. A row older than the freshness window belongs

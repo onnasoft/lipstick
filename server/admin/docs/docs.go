@@ -1024,6 +1024,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/domains/{domainName}/clients/cluster": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every tunnel client of the domain, on every server that reported recently, with the server it is connected to. \"local\" marks the clients of this server. A server that stops reporting drops out within about 20 seconds. Read-only: a client is disconnected on the server it is connected to.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "domains"
+                ],
+                "summary": "The clients of a domain across the cluster",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Domain name",
+                        "name": "domainName",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.clusterClientsView"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing, expired or invalid session token. Error: 'Unauthorized'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "The domain does not exist. Error: 'Domain not found'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The clients of the cluster could not be read",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/domains/{domainName}/clients/{id}/disconnect": {
             "post": {
                 "security": [
@@ -2296,6 +2348,48 @@ const docTemplate = `{
                 "username": {
                     "type": "string",
                     "example": "operador"
+                }
+            }
+        },
+        "admin.clusterClientView": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string",
+                    "example": "203.0.113.7:51422"
+                },
+                "connectedAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "ip": {
+                    "type": "string",
+                    "example": "203.0.113.7"
+                },
+                "local": {
+                    "description": "Local is true for a client connected to this server, the only ones this server can disconnect.",
+                    "type": "boolean"
+                },
+                "node": {
+                    "type": "string",
+                    "example": "server-a:5051"
+                }
+            }
+        },
+        "admin.clusterClientsView": {
+            "type": "object",
+            "properties": {
+                "clients": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/admin.clusterClientView"
+                    }
+                },
+                "clustered": {
+                    "type": "boolean"
                 }
             }
         },

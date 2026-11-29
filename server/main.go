@@ -159,7 +159,11 @@ func main() {
 	// The state of every server goes to the database, and the admin reads it back from
 	// there, so any server of a cluster answers with the same numbers.
 	hostname, _ := os.Hostname()
-	manager.StartNodeStatus(conn, hostname+"/"+conf.Manager.Address)
+	nodeName := hostname + "/" + conf.Manager.Address
+	manager.StartNodeStatus(conn, nodeName)
+	if conf.Cluster != nil {
+		admin.SetClusterClients(manager.ClusterClients, nodeName)
+	}
 	admin.SetStatsSource(clusterStatus)
 	admin.SetClientControl(manager)
 	admin.SetQuotaSource(manager)

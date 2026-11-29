@@ -119,6 +119,7 @@ func ReadClusterStatus(conn *gorm.DB, now time.Time) ([]DomainStats, error) {
 // StartNodeStatus publishes this server's state to the database every NodeStatusEvery,
 // until Close. Close removes this server's rows, so the others stop counting it at once.
 func (m *Manager) StartNodeStatus(conn *gorm.DB, nodeID string) {
+	m.statusDB = conn
 	m.nodeStop = make(chan struct{})
 	m.nodeDone = make(chan struct{})
 	go func() {
@@ -132,8 +133,14 @@ func (m *Manager) StartNodeStatus(conn *gorm.DB, nodeID string) {
 				if err := PublishNodeStatus(conn, nodeID, nil, time.Now()); err != nil {
 					logger.Default.Error("node status: could not remove this server's rows:", err)
 				}
+				if err := PublishNodeClients(conn, nodeID, nil, time.Now()); err != nil {
+					logger.Default.Error("node status: could not remove this server's clients:", err)
+				}
 				return
 			case now := <-ticker.C:
+				if err := PublishNodeClients(conn, nodeID, m.localClientRows(now), now); err != nil {
+					logger.Default.Error("node status: the database does not accept this server's clients:", err)
+				}
 				err := PublishNodeStatus(conn, nodeID, m.Snapshot(), now)
 				if err != nil && !failing {
 					logger.Default.Error("node status: the database does not accept this server's state:", err)

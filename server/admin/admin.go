@@ -18,25 +18,27 @@ import (
 )
 
 type Admin struct {
-	engine      *gin.Engine
-	authManager auth.AuthManager
-	addr        string
-	store       adminStore   // admin accounts and sessions
-	audit       auditSink    // who changed what, see audit.go
-	addrLimit   *limits.Rate // requests per second per address, nil = no limit
-	logins      loginLimiter
-	tlsConfig   *tls.Config
-	onChanged   func(domain string)
-	stats       func() ([]manager.DomainStats, error)
-	clients     ClientControl // lists and disconnects this server's tunnel clients, see SetClientControl
-	quota       QuotaSource   // the monthly usage of a domain, see SetQuotaSource
-	limits      LimitsSource  // the server-wide limits, see SetLimitsSource
-	health      []healthCheck
-	requests    func(q manager.RequestQuery) ([]manager.RequestRecord, error)
-	metrics     func() []metrics.Family // read on each /metrics scrape
-	readiness   func() []string         // names of the conditions not met, see SetReadiness
-	version     string                  // the release the binary was built from, see SetServerInfo
-	started     time.Time               // when this process started, see SetServerInfo
+	engine         *gin.Engine
+	authManager    auth.AuthManager
+	addr           string
+	store          adminStore   // admin accounts and sessions
+	audit          auditSink    // who changed what, see audit.go
+	addrLimit      *limits.Rate // requests per second per address, nil = no limit
+	logins         loginLimiter
+	tlsConfig      *tls.Config
+	onChanged      func(domain string)
+	stats          func() ([]manager.DomainStats, error)
+	clients        ClientControl // lists and disconnects this server's tunnel clients, see SetClientControl
+	quota          QuotaSource   // the monthly usage of a domain, see SetQuotaSource
+	limits         LimitsSource  // the server-wide limits, see SetLimitsSource
+	health         []healthCheck
+	requests       func(q manager.RequestQuery) ([]manager.RequestRecord, error)
+	metrics        func() []metrics.Family                              // read on each /metrics scrape
+	readiness      func() []string                                      // names of the conditions not met, see SetReadiness
+	clusterClients func(domain string) ([]manager.ClusterClient, error) // clients of the cluster, see SetClusterClients
+	localNode      string                                               // this server's name in the cluster
+	version        string                                               // the release the binary was built from, see SetServerInfo
+	started        time.Time                                            // when this process started, see SetServerInfo
 }
 
 // SetRequestSource sets the function that returns finished requests.

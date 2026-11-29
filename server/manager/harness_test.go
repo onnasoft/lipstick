@@ -50,7 +50,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.AutoMigrate(&db.Domain{}, &db.DailyConsumption{}, &db.RequestLogEntry{}, &db.VisitorUser{}, &db.VisitorToken{}); err != nil {
+	if err := conn.AutoMigrate(&db.Domain{}, &db.DailyConsumption{}, &db.RequestLogEntry{}, &db.VisitorUser{}, &db.VisitorToken{}, &db.NodeStatus{}, &db.NodeClient{}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
