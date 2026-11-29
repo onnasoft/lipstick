@@ -152,6 +152,23 @@ func (m *Manager) GetHub(domain string) (*NetworkHub, bool) {
 	return value.(*NetworkHub), true
 }
 
+// DomainChanged is called on the server that changed a domain (the admin API calls it for a key
+// change, a disable, an update or a delete). It forgets the domain here and publishes the change,
+// so every other server of the cluster forgets it too and disconnects its own clients.
+func (m *Manager) DomainChanged(domain string) {
+	m.forgetDomain(domain)
+	m.announceDomainChange(domain)
+}
+
+// forgetDomain drops the cached record of a domain and disconnects its clients on this server.
+// The clients reconnect and are checked against the configuration as it is now.
+func (m *Manager) forgetDomain(domain string) {
+	if inv, ok := m.authManager.(interface{ InvalidateDomain(string) }); ok {
+		inv.InvalidateDomain(domain)
+	}
+	m.DropHub(domain)
+}
+
 // DropHub stops the hub of a domain and disconnects its clients. Called when
 // the domain is deleted or its key changes. The clients must reconnect, and
 // they are then checked against the current configuration.

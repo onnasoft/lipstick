@@ -32,6 +32,7 @@ var presenceEvery = 5 * time.Second // a variable so the tests can run it faster
 
 const (
 	presenceSubject  = "lipstick.presence"
+	domainSubject    = "lipstick.domain.changed"
 	presenceTTL      = 15 * time.Second
 	relayDialTimeout = 5 * time.Second
 	relayWriteWait   = 5 * time.Second
@@ -144,6 +145,16 @@ func (manager *Manager) StartCluster(conf config.ClusterConfig, tlsConfig *tls.C
 		}
 	}); err != nil {
 		return fmt.Errorf("cluster cannot subscribe to presence: %w", err)
+	}
+	advertise := conf.AdvertiseAddress
+	if err := bus.SubscribeBroadcast(domainSubject, func(data []byte) {
+		var msg domainMsg
+		if err := json.Unmarshal(data, &msg); err != nil || msg.Domain == "" || msg.Server == advertise {
+			return // this server already acted on its own change
+		}
+		manager.forgetDomain(msg.Domain)
+	}); err != nil {
+		return fmt.Errorf("cluster cannot subscribe to domain changes: %w", err)
 	}
 	manager.cluster = c
 	manager.presenceBus = bus
@@ -466,4 +477,26 @@ func (manager *Manager) announceLeaving() {
 		}
 		return true
 	})
+}
+
+// domainMsg says that a domain changed on server. Every other server forgets the domain.
+type domainMsg struct {
+	Server string `json:"server"`
+	Domain string `json:"domain"`
+}
+
+// announceDomainChange publishes a domain change to the other servers. A single server has no bus
+// and nothing to announce. A failed publish is logged: the other servers then keep their clients
+// until they reconnect, which is the situation before this message existed.
+func (manager *Manager) announceDomainChange(domain string) {
+	if manager.cluster == nil || manager.presenceBus == nil {
+		return
+	}
+	data, err := json.Marshal(domainMsg{Server: manager.cluster.advertise, Domain: domain})
+	if err == nil {
+		err = manager.presenceBus.Publish(domainSubject, data)
+	}
+	if err != nil {
+		logger.Default.Error("Cannot announce a domain change to the cluster:", err)
+	}
 }

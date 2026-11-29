@@ -146,8 +146,13 @@ func (l *Logger) write(level, color, msg string, fields map[string]any) {
 		line = string(b) + "\n"
 	} else {
 		var sb strings.Builder
-		sb.WriteString(now.Format("2006/01/02 15:04:05") + " ")
-		sb.WriteString(color + "[" + strings.ToUpper(level) + "] " + reset)
+		sb.WriteString(now.Format("2006/01/02 15:04:05"))
+		sb.WriteByte(' ')
+		sb.WriteString(color)
+		sb.WriteByte('[')
+		sb.WriteString(strings.ToUpper(level))
+		sb.WriteString("] ")
+		sb.WriteString(reset)
 		sb.WriteString(msg)
 		keys := make([]string, 0, len(fields))
 		for k := range fields {

@@ -231,6 +231,13 @@ func (p *PostgresAuthManager) DelDomain(id uint) error {
 	return nil
 }
 
+// InvalidateDomain drops the cached record of a domain and the cached list of domains, so the next
+// read goes to the database. A server of a cluster calls it when another server changed the domain.
+func (p *PostgresAuthManager) InvalidateDomain(name string) {
+	p.cache.Delete("domain_" + name)
+	p.cache.Delete("all_domains")
+}
+
 // SetDomainDisabled turns a domain off or on. The cache is cleared at once, so this server
 // sees the change without waiting for the cache to expire.
 func (p *PostgresAuthManager) SetDomainDisabled(name string, disabled bool) error {

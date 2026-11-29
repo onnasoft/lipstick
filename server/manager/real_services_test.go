@@ -473,3 +473,37 @@ func TestRealClusterCrashExpiresPresence(t *testing.T) {
 	}
 	t.Logf("crashed server dropped out after %v (TTL %v)", dropped.Round(100*time.Millisecond), presenceTTL)
 }
+
+// The domain change crosses real NATS: the change made on one server disconnects the client on
+// another, and the other server reads the record from PostgreSQL as it is now.
+func TestRealClusterDomainChangeOnPostgresAndNATS(t *testing.T) {
+	conf := pgConfig(t)
+	_, database := pgSchema(t, conf)
+	changer := startStack(t, stackOptions{db: database, bus: natsBusFor(t)})
+	defer changer.close()
+	other := startStack(t, stackOptions{db: database, bus: natsBusFor(t)})
+	defer other.close()
+
+	other.runClient(clientConfig{ProxyPass: localHTTP(t)})
+	waitFor(t, "the client to connect to the second server", func() bool { return len(listedClientIDs(other.manager)) == 1 })
+	before := listedClientIDs(other.manager)[0]
+
+	if err := database.Model(&db.Domain{}).Where("name = ?", testDomain).Update("disabled", true).Error; err != nil {
+		t.Fatal(err)
+	}
+	changer.manager.DomainChanged(testDomain)
+
+	// The old client is dropped. It cannot come back: the domain is disabled, so its reconnects
+	// are refused, which shows the second server reads the new state.
+	waitFor(t, "the second server's client to be dropped", func() bool {
+		ids := listedClientIDs(other.manager)
+		return len(ids) == 0 || ids[0] != before
+	})
+	waitFor(t, "the second server to read the disabled domain", func() bool {
+		d, err := other.auth.GetDomain(testDomain)
+		return err == nil && d.Disabled
+	})
+	waitFor(t, "the reconnect to be refused as disabled", func() bool {
+		return len(listedClientIDs(other.manager)) == 0
+	})
+}

@@ -144,7 +144,7 @@ func main() {
 		}
 	}
 	admin := admin.SetupAdmin(conf.Admin.Address, auth.MakeAdminStore(), tlsConfig)
-	admin.SetDomainChangedHook(manager.DropHub)
+	admin.SetDomainChangedHook(manager.DomainChanged)
 	// The state of every server goes to the database, and the admin reads it back from
 	// there, so any server of a cluster answers with the same numbers.
 	hostname, _ := os.Hostname()
