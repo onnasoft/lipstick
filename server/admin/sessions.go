@@ -210,7 +210,7 @@ func (r *router) issueSession(username, password string) (token string, expires 
 }
 
 // @Summary Log in
-// @Description Checks an admin account and returns a session token. Send the token on every change as "Authorization: Bearer <token>". The token expires after 12 hours. Five wrong passwords lock the account for 15 minutes. Accounts are created on the server machine with: lipstick-server admin create -username NAME. The web panel uses /web/login instead, which keeps the token in a cookie.
+// @Description Checks an admin account and returns a session token. Send the token on every change as "Authorization: Bearer <token>". The token expires after 12 hours, or after 15 minutes without use; each use renews the 15 minutes. Five wrong passwords lock the account for 15 minutes. Accounts are created on the server machine with: lipstick-server admin create -username NAME. The web panel uses /web/login instead, which keeps the token in a cookie.
 // @Tags session
 // @Accept json
 // @Produce json

@@ -98,6 +98,9 @@ type AdminSession struct {
 	ExpiresAt time.Time `gorm:"not null;index"`
 	RevokedAt *time.Time
 	CreatedAt time.Time
+	// LastUsedAt is the last time the session was used. A session idle for longer than the idle
+	// limit is refused even before ExpiresAt. Nil for sessions made before this column existed.
+	LastUsedAt *time.Time
 }
 
 // NodeStatus is the state one server reports for one domain, every few seconds. The

@@ -8,7 +8,7 @@ package admin
 // @description
 // @description **Accounts.** Admin accounts are created on the server machine, from the console, with a password typed in the terminal: `lipstick-server admin create -username NAME`. There is no key to configure. Without an account no change is possible. Other console commands: `admin list`, `admin reset-password -username NAME`, `admin disable -username NAME`, `admin enable -username NAME`.
 // @description
-// @description **Sessions.** `POST /login` with the account's username and password returns a token. Send it on each request as `Authorization: Bearer <token>`. The web panel uses `POST /web/login` instead, which keeps the token in an HttpOnly cookie that scripts cannot read; changes made with that cookie must carry the header `X-Lipstick-CSRF: 1`. It expires after 12 hours; `POST /logout` ends it. Five wrong passwords lock the account for 15 minutes.
+// @description **Sessions.** `POST /login` with the account's username and password returns a token. Send it on each request as `Authorization: Bearer <token>`. The web panel uses `POST /web/login` instead, which keeps the token in an HttpOnly cookie that scripts cannot read; changes made with that cookie must carry the header `X-Lipstick-CSRF: 1`. It expires after 12 hours, or after 15 minutes without use (each use renews the 15 minutes); `POST /logout` ends it. Five wrong passwords lock the account for 15 minutes.
 // @description
 // @description **Example with curl.** The certificate is self-signed, so use -k:
 // @description

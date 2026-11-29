@@ -69,7 +69,7 @@
         h("dl", { class: "kv" }, [
           h("dt", { text: t("User") }), h("dd", { text: me.username || "—" }),
           h("dt", { text: t("Role") }), h("dd", null, [LP.badge(me.role === "superuser" ? t("Superuser") : t("Operator"), "accent")]),
-          h("dt", { text: t("Duration") }), h("dd", { text: t("12 hours from sign-in") })
+          h("dt", { text: t("Duration") }), h("dd", { text: t("12 hours from sign-in, 15 minutes without activity") })
         ]),
         h("p", { class: "muted mt-4 text-[13px]", text: t("To sign out, use your name in the top bar.") }),
         h("div", { class: "mt-5 border-t border-line pt-4" }, [

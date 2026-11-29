@@ -31,6 +31,7 @@ var migrations = []migration{
 	{1, "baseline: adopt the existing schema", baselineUp},
 	{2, "admin role admin becomes superuser", renameAdminRole},
 	{3, "visitor users lose password_hash", dropVisitorPasswordHash},
+	{4, "admin sessions record when they were last used", sessionLastUse},
 }
 
 // backupFunc takes a copy of the database before schema changes are applied to a database that
@@ -205,4 +206,19 @@ func pgBackup(conf config.DatabaseConfig, dir string, fromVersion int) (string, 
 		return "", fmt.Errorf("cannot restrict the backup %s: %w", path, err)
 	}
 	return path, nil
+}
+
+// sessionLastUse adds the time of last use to the admin sessions, for the idle limit. Idempotent.
+func sessionLastUse(tx *gorm.DB) error {
+	if !tx.Migrator().HasTable(&AdminSession{}) {
+		return nil
+	}
+	present, err := columnExists(tx, &AdminSession{}, "last_used_at")
+	if err != nil {
+		return err
+	}
+	if present {
+		return nil
+	}
+	return tx.Migrator().AddColumn(&AdminSession{}, "LastUsedAt")
 }

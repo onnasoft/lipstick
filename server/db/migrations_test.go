@@ -175,3 +175,26 @@ func TestRenamesAdminRole(t *testing.T) {
 		t.Fatalf("role %q, want superuser", u.Role)
 	}
 }
+
+// A database from before the last-use column gets it from migration 4, and running it again
+// changes nothing.
+func TestAdminSessionsGainLastUseOnce(t *testing.T) {
+	conn, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "s.db")), &gorm.Config{Logger: gormlogger.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The table as it was before migration 4: no last_used_at.
+	if err := conn.Exec("CREATE TABLE admin_sessions (id integer PRIMARY KEY, user_id integer, token_hash text, expires_at datetime, revoked_at datetime, created_at datetime)").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Transaction(func(tx *gorm.DB) error { return sessionLastUse(tx) }); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Transaction(func(tx *gorm.DB) error { return sessionLastUse(tx) }); err != nil {
+		t.Fatalf("second run: %v", err)
+	}
+	present, err := columnExists(conn, &AdminSession{}, "last_used_at")
+	if err != nil || !present {
+		t.Fatalf("column present=%v err=%v", present, err)
+	}
+}

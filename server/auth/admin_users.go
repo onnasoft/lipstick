@@ -23,7 +23,9 @@ import (
 
 const (
 	AdminSessionTTL = 12 * time.Hour
-	MinPasswordLen  = 12
+	// AdminSessionIdle is how long a session may go unused before it ends. Every use renews it.
+	AdminSessionIdle = 15 * time.Minute
+	MinPasswordLen   = 12
 	// A superuser manages admin accounts too. An operator manages domains and visitor
 	// users, and changes only its own password.
 	RoleSuperuser = "superuser"
@@ -287,7 +289,8 @@ func (s *AdminStore) NewSession(userID uint) (string, time.Time, error) {
 	}
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	expires := time.Now().Add(AdminSessionTTL)
-	rec := db.AdminSession{UserID: userID, TokenHash: HashToken(token), ExpiresAt: expires, CreatedAt: time.Now()}
+	now := time.Now()
+	rec := db.AdminSession{UserID: userID, TokenHash: HashToken(token), ExpiresAt: expires, CreatedAt: now, LastUsedAt: &now}
 	if err := s.db.Create(&rec).Error; err != nil {
 		return "", time.Time{}, err
 	}
@@ -300,14 +303,21 @@ func (s *AdminStore) Authenticate(token string) (string, string, error) {
 	if token == "" {
 		return "", "", ErrSessionInvalid
 	}
+	now := time.Now()
 	var rec db.AdminSession
-	err := s.db.Where("token_hash = ? AND revoked_at IS NULL AND expires_at > ?", HashToken(token), time.Now()).First(&rec).Error
+	err := s.db.Where("token_hash = ? AND revoked_at IS NULL AND expires_at > ? AND COALESCE(last_used_at, created_at) > ?",
+		HashToken(token), now, now.Add(-AdminSessionIdle)).First(&rec).Error
 	if err != nil {
 		return "", "", ErrSessionInvalid
 	}
 	var u db.AdminUser
 	if err := s.db.First(&u, rec.UserID).Error; err != nil || u.Disabled {
 		return "", "", ErrSessionInvalid
+	}
+	// Renew the idle window. Written at most once a minute, so a busy panel does not write on every
+	// request; the idle limit therefore counts from the last recorded use, up to a minute later.
+	if rec.LastUsedAt == nil || now.Sub(*rec.LastUsedAt) > time.Minute {
+		s.db.Model(&db.AdminSession{}).Where("id = ?", rec.ID).Update("last_used_at", now)
 	}
 	return u.Username, u.Role, nil
 }

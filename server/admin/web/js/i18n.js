@@ -40,7 +40,7 @@
     "Sections": "Secciones",
     "(you)": "(tú)",
     "12 characters or more.": "12 caracteres o más.",
-    "12 hours from sign-in": "12 horas desde el inicio de sesión",
+    "12 hours from sign-in, 15 minutes without activity": "12 horas desde el inicio de sesión, 15 minutos sin actividad",
     "2xx successful": "2xx correctas",
     "3xx redirects": "3xx redirecciones",
     "4xx client errors": "4xx errores del cliente",

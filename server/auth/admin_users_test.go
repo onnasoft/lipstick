@@ -266,3 +266,63 @@ func TestRevokeAllSessionsEndsEveryTokenOfTheAccount(t *testing.T) {
 		t.Fatal("closing the sessions of an unknown account reported success")
 	}
 }
+
+// A session that goes unused for AdminSessionIdle is refused, and a use renews it. The absolute
+// lifetime still applies to a session that is kept in use.
+func TestAdminSessionEndsWhenIdleAndUseRenewsIt(t *testing.T) {
+	store, conn := newTestAdminStore(t)
+	if err := store.CreateAdminUser("idler", strongPassword, RoleSuperuser); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := store.Login("idler", strongPassword)
+	token, _, err := store.NewSession(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setLastUse := func(at time.Time) {
+		if err := conn.Model(&db.AdminSession{}).Where("token_hash = ?", HashToken(token)).Update("last_used_at", at).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Recently used: accepted, and the use is recorded.
+	setLastUse(time.Now().Add(-5 * time.Minute))
+	if _, _, err := store.Authenticate(token); err != nil {
+		t.Fatalf("a session used 5 minutes ago was refused: %v", err)
+	}
+	var rec db.AdminSession
+	conn.Where("token_hash = ?", HashToken(token)).First(&rec)
+	if rec.LastUsedAt == nil || time.Since(*rec.LastUsedAt) > time.Minute {
+		t.Fatal("the use did not renew the session")
+	}
+
+	// Idle past the limit: refused, even though the absolute lifetime has not passed.
+	setLastUse(time.Now().Add(-AdminSessionIdle - time.Minute))
+	if _, _, err := store.Authenticate(token); err == nil {
+		t.Fatal("a session idle for longer than the limit still worked")
+	}
+
+	// The absolute lifetime ends a session even when it is in use.
+	token2, _, _ := store.NewSession(id)
+	conn.Model(&db.AdminSession{}).Where("token_hash = ?", HashToken(token2)).Update("expires_at", time.Now().Add(-time.Second))
+	if _, _, err := store.Authenticate(token2); err == nil {
+		t.Fatal("a session past its absolute lifetime still worked")
+	}
+}
+
+// A session made before the last-use column existed (no value) counts from its creation.
+func TestSessionWithoutLastUseCountsFromCreation(t *testing.T) {
+	store, conn := newTestAdminStore(t)
+	if err := store.CreateAdminUser("old", strongPassword, RoleSuperuser); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := store.Login("old", strongPassword)
+	token, _, _ := store.NewSession(id)
+	conn.Model(&db.AdminSession{}).Where("token_hash = ?", HashToken(token)).Updates(map[string]any{
+		"last_used_at": nil,
+		"created_at":   time.Now().Add(-AdminSessionIdle - time.Minute),
+	})
+	if _, _, err := store.Authenticate(token); err == nil {
+		t.Fatal("an old session with no last use was still accepted")
+	}
+}
