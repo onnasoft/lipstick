@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/OnnaSoft/lipstick/helper"
@@ -53,6 +54,8 @@ type cluster struct {
 
 	mu    sync.Mutex
 	peers map[string]map[string]time.Time // domain -> server -> last presence
+	// turns counts the visits per domain, so each visit starts with the next holder. See candidatesFor.
+	turns sync.Map // domain -> *atomic.Uint64
 
 	relayMu sync.Mutex
 	relays  map[string]*relaySession // peer|domain -> session
@@ -108,6 +111,22 @@ func (c *cluster) peersFor(domain string, now time.Time) []string {
 	for _, p := range fresh {
 		out = append(out, p.server)
 	}
+	return out
+}
+
+// candidatesFor returns the holders of domain in the order a visit tries them: the freshest holder
+// is not always first. Each visit starts one holder further on, so visits are shared across the
+// holders in turn, and the rest of the order (for failover) follows the start.
+func (c *cluster) candidatesFor(domain string, now time.Time) []string {
+	fresh := c.peersFor(domain, now)
+	if len(fresh) <= 1 {
+		return fresh
+	}
+	v, _ := c.turns.LoadOrStore(domain, &atomic.Uint64{})
+	start := int((v.(*atomic.Uint64).Add(1) - 1) % uint64(len(fresh)))
+	out := make([]string, 0, len(fresh))
+	out = append(out, fresh[start:]...)
+	out = append(out, fresh[:start]...)
 	return out
 }
 
@@ -250,7 +269,7 @@ func (manager *Manager) relayVisitor(domain string, visitor *helper.RemoteConn, 
 		rejectVisitor(visitor)
 		return
 	}
-	peers := c.peersFor(domain, time.Now())
+	peers := c.candidatesFor(domain, time.Now())
 	if len(peers) == 0 {
 		logger.Default.Error("No server of the cluster has a tunnel for domain:", domain)
 		rejectVisitor(visitor)
