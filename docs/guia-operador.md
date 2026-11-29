@@ -94,10 +94,11 @@ Síntomas y qué hacer:
 - **`/ready` responde 503 con la razón `database`.** Es la señal principal. Restaure la conexión a
   PostgreSQL (red, contraseña, servicio parado). El servidor se recupera sin reiniciarse: lo
   comprobamos con un PostgreSQL parado y vuelto a arrancar.
-- **El alta de un cliente de túnel para un dominio que no está en la caché responde 404 "Domain not found".**
-  Es un fallo de diseño: debería ser 503, porque el dominio existe y lo que falla es la base. Se registra en
-  el log como `Unable to get domain`, con el error real. Mientras no lo corrijamos, busque ese mensaje
-  en el log para distinguir los dos casos.
+- **El alta de un cliente de túnel responde 401 "Unauthorized" cuando la base no responde.** Es la
+  misma respuesta que a un cliente con clave incorrecta: a propósito, para que el puerto público no
+  revele qué dominios existen. En el log queda `Unable to get domain` con el error completo. Ese
+  mensaje también aparece para un dominio que no existe, así que mire el texto del error: una
+  caída de la base muestra un error de conexión, no "record not found".
 - **El historial de peticiones da error y las peticiones nuevas no se guardan en la base.** Se
   registra el error. Las demás funciones siguen, pero sin persistencia.
 

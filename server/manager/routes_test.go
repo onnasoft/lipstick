@@ -90,9 +90,10 @@ func TestUpgradeRejectsEmptyConfiguredKey(t *testing.T) {
 	}
 }
 
+// An unknown domain answers like a wrong key, so the public port does not reveal which domains exist.
 func TestUpgradeRejectsUnknownDomain(t *testing.T) {
 	r := newTestRouter(map[string]*auth.Domain{})
-	if code := serveUpgrade(t, r, "anything"); code != http.StatusNotFound {
-		t.Errorf("unknown domain: got %d, want 404", code)
+	if code := serveUpgrade(t, r, "anything"); code != http.StatusUnauthorized {
+		t.Errorf("unknown domain: got %d, want 401", code)
 	}
 }

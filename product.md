@@ -339,7 +339,7 @@ Less urgent: idle session timeout and a "sign out everywhere" action; permission
 
 ### Tasks
 
-- [ ] Audit tunnel authentication.
+- [x] Audit tunnel authentication. (done in `docs/tunnel-auth-audit.md`. One medium finding, fixed and tested: the public setup port told a caller without the key which domains exist (404 against 401) and which are disabled (403). Every keyless caller now gets the same 401; live probe confirmed. Open, low: the mux and relay nonce cache is not truly bounded (reachable only with a valid key), no rate limit on failed proofs, and the logged domain name has no length limit. Design point for the owner: the key crosses the wire on each control connection, inside TLS.)
 - [x] Audit administrative API access.
 - [x] Implement visitor authentication.
 - [x] Implement configurable access policies.

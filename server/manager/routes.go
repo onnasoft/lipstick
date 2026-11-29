@@ -48,19 +48,15 @@ func (r *router) health(c *gin.Context) {
 func (r *router) upgrade(c *gin.Context) {
 	host := c.Request.Host
 	domainName := strings.Split(host, ":")[0]
+	// This port is public. A caller without the domain's key must learn nothing about the domain:
+	// an unknown domain, a domain whose key is empty, and a wrong key all answer 401 with the same
+	// body. Only a caller that proves the key learns that the domain is disabled (403). The mux and
+	// relay paths close silently on every failure; this path answers, so it must not tell them apart.
 	domain, err := r.manager.authManager.GetDomain(domainName)
 	if err != nil {
 		logger.Default.Error("Unable to get domain:", domainName, "Error:", err)
 		countTunnelFailure("unknown_domain")
-		c.JSON(http.StatusNotFound, gin.H{"error": "Domain not found"})
-		return
-	}
-
-	// A disabled domain takes no tunnel client, not even with the right key.
-	if domain.Disabled {
-		countTunnelFailure("domain_disabled")
-		logger.Default.With("domain", domainName, "reason", "domain_disabled").Error("tunnel setup refused")
-		c.JSON(http.StatusForbidden, gin.H{"error": "Domain disabled"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
 		return
 	}
 
@@ -71,6 +67,14 @@ func (r *router) upgrade(c *gin.Context) {
 		logger.Default.With("domain", domainName, "reason", "unauthorized").Error("tunnel setup refused")
 		countTunnelFailure("unauthorized")
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+
+	// A disabled domain takes no tunnel client, not even with the right key.
+	if domain.Disabled {
+		countTunnelFailure("domain_disabled")
+		logger.Default.With("domain", domainName, "reason", "domain_disabled").Error("tunnel setup refused")
+		c.JSON(http.StatusForbidden, gin.H{"error": "Domain disabled"})
 		return
 	}
 
