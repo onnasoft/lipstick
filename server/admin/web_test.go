@@ -135,7 +135,7 @@ func TestLoginPageAssetsArePublicAndStrict(t *testing.T) {
 
 // Pages and files never contain inline script or style, so the policy can forbid them.
 func TestPanelHasNoInlineScriptOrStyle(t *testing.T) {
-	for _, page := range []string{"index.html", "login.html"} {
+	for _, page := range []string{"index.html", "login.html", "invite.html"} {
 		html := string(pageFile(page))
 		for _, bad := range []string{"<script>", "<style>", " style=", " onclick=", " onchange="} {
 			if strings.Contains(html, bad) {
@@ -166,7 +166,7 @@ func TestScriptsNeverParseDataAsHTML(t *testing.T) {
 // would leave the screen blank with no visible error.
 func TestEveryAssetAPageNamesExists(t *testing.T) {
 	re := regexp.MustCompile(`/admin/(js|css|img)/([A-Za-z0-9._-]+)`)
-	for _, page := range []string{"index.html", "login.html"} {
+	for _, page := range []string{"index.html", "login.html", "invite.html"} {
 		for _, m := range re.FindAllStringSubmatch(string(pageFile(page)), -1) {
 			if _, err := webFiles.ReadFile("web/" + m[1] + "/" + m[2]); err != nil {
 				t.Errorf("%s names %s, which is not embedded", page, m[0])
@@ -206,7 +206,7 @@ func TestEveryTranslatableStringHasASpanishText(t *testing.T) {
 			used[m[1]] = true
 		}
 	}
-	for _, page := range []string{"index.html", "login.html"} {
+	for _, page := range []string{"index.html", "login.html", "invite.html"} {
 		for _, m := range marked.FindAllStringSubmatch(string(pageFile(page)), -1) {
 			used[m[1]] = true
 		}

@@ -20,7 +20,7 @@ func newTestAdminStore(t *testing.T) (*AdminStore, *gorm.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.AutoMigrate(&db.AdminUser{}, &db.AdminSession{}, &db.AdminLoginFailure{}); err != nil {
+	if err := conn.AutoMigrate(&db.AdminUser{}, &db.AdminSession{}, &db.AdminLoginFailure{}, &db.AdminRecoveryCode{}); err != nil {
 		t.Fatal(err)
 	}
 	return NewAdminStore(conn), conn

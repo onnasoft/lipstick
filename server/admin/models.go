@@ -87,6 +87,7 @@ type domainChangeBody struct {
 type webLoginResponse struct {
 	Username  string    `json:"username" example:"jtorres"`
 	ExpiresAt time.Time `json:"expiresAt"`
+	Step      string    `json:"step,omitempty" example:"second_factor"`
 }
 
 // healthResponse reports the server and each dependency it checks. A dependency is

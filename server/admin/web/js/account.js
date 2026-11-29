@@ -78,6 +78,36 @@
         ])
       ])
     ]));
+    root.appendChild(secondFactorCard());
+  }
+
+  // secondFactorCard makes new recovery codes for a superuser whose second factor is active. It needs a
+  // current code from the authenticator, and shows the new codes once.
+  function secondFactorCard() {
+    var err = h("div", { class: "msg msg-error", role: "alert" });
+    var result = h("pre", { class: "block font-mono text-[13px]" });
+    var code = h("input", { class: "input font-mono", name: "code", inputmode: "numeric", autocomplete: "one-time-code", "aria-label": t("Code from the app") });
+    var go = h("button", { class: "btn", type: "submit", text: t("New recovery codes") });
+    var form = h("form", { class: "form max-w-md" }, [
+      LP.field(t("Code from the app"), code).node,
+      h("div", { class: "flex items-center justify-between gap-3" }, [err, go])
+    ]);
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      err.textContent = "";
+      LP.api("POST", "/account/2fa/recovery-codes", { code: code.value.trim() }).then(function (res) {
+        code.value = "";
+        if (!res.ok) { err.textContent = LP.errorText(res, t("The code is not valid.")); return; }
+        result.textContent = (res.data.recoveryCodes || []).join("\n");
+        LP.notify("ok", t("New recovery codes"), t("The old ones no longer work."));
+      });
+    });
+    return h("div", { class: "card mt-4" }, [
+      h("div", { class: "card-head" }, [h("h2", { text: t("Second factor") })]),
+      h("p", { class: "muted mb-3 text-[13px]", text: t("Recovery codes sign you in once, in place of an app code. Making new ones ends the old ones.") }),
+      form,
+      result
+    ]);
   }
 
   // closeAll ends every session of this account, this one included. The panel then shows the sign-in form.

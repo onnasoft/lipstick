@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lipstick · Invitation</title>
+<link rel="stylesheet" href="/admin/css/app.css">
+</head>
+<body>
+<main class="login-page">
+  <div class="login-card">
+    <div class="brand">
+      <img class="brand-logo" src="/admin/img/logo.png" alt="" width="28" height="28">
+      <span class="brand-name">Lipstick</span>
+    </div>
+    <div>
+      <h1 data-i18n="Accept your invitation">Accept your invitation</h1>
+      <p class="muted" data-i18n="Choose the password of your superuser account. Then you will set up the second factor when you sign in.">Choose the password of your superuser account. Then you will set up the second factor when you sign in.</p>
+    </div>
+    <form id="invite-form" class="form" autocomplete="off">
+      <label class="field"><span data-i18n="New password">New password</span>
+        <input class="input" id="invite-password" name="password" type="password" autocomplete="new-password" minlength="12" required>
+        <span class="hint" data-i18n="12 characters or more.">12 characters or more.</span>
+      </label>
+      <label class="field"><span data-i18n="Repeat the new password">Repeat the new password</span>
+        <input class="input" id="invite-repeat" name="repeat" type="password" autocomplete="new-password" minlength="12" required>
+      </label>
+      <button class="btn btn-primary" type="submit" id="invite-submit" data-i18n="Accept">Accept</button>
+      <div id="invite-message" class="msg" role="status"></div>
+    </form>
+  </div>
+</main>
+<script src="/admin/js/i18n.js"></script>
+<script src="/admin/js/invite.js"></script>
+</body>
+</html>

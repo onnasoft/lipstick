@@ -282,44 +282,91 @@ func dummyPasswordHash() string {
 }
 
 // NewSession creates a login token for an account. It is returned once.
+// Session scopes. A full session is a normal login. The other two are issued in the middle of a
+// login: they can only complete it.
+const (
+	ScopeFull         = "full"
+	ScopeSecondFactor = "second_factor"
+	ScopeEnroll       = "enroll"
+	// PendingLoginTTL is how long a login may wait for its second factor or its enrollment.
+	PendingLoginTTL = 5 * time.Minute
+)
+
 func (s *AdminStore) NewSession(userID uint) (string, time.Time, error) {
+	return s.NewScopedSession(userID, ScopeFull, AdminSessionTTL)
+}
+
+// NewScopedSession creates a token with the given scope and lifetime.
+func (s *AdminStore) NewScopedSession(userID uint, scope string, ttl time.Duration) (string, time.Time, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", time.Time{}, err
 	}
 	token := base64.RawURLEncoding.EncodeToString(raw)
-	expires := time.Now().Add(AdminSessionTTL)
+	expires := time.Now().Add(ttl)
 	now := time.Now()
-	rec := db.AdminSession{UserID: userID, TokenHash: HashToken(token), ExpiresAt: expires, CreatedAt: now, LastUsedAt: &now}
+	rec := db.AdminSession{UserID: userID, TokenHash: HashToken(token), ExpiresAt: expires, CreatedAt: now, LastUsedAt: &now, Scope: scope}
 	if err := s.db.Create(&rec).Error; err != nil {
 		return "", time.Time{}, err
 	}
 	return token, expires, nil
 }
 
-// Authenticate returns the account and role of a live session: not expired, not
-// revoked, and the account not disabled.
+// Authenticate returns the account and role of a live full session: not expired, not revoked, the
+// account not disabled. A login in progress (a pending second factor or enrollment) is not a session.
 func (s *AdminStore) Authenticate(token string) (string, string, error) {
-	if token == "" {
+	user, role, scope, err := s.AuthenticateAny(token)
+	if err != nil {
+		return "", "", err
+	}
+	if scope != ScopeFull {
 		return "", "", ErrSessionInvalid
+	}
+	return user, role, nil
+}
+
+// AuthenticateAny is Authenticate for any scope. It also returns the scope, so a caller can allow a
+// login in progress to reach only the step it is for.
+func (s *AdminStore) AuthenticateAny(token string) (string, string, string, error) {
+	if token == "" {
+		return "", "", "", ErrSessionInvalid
 	}
 	now := time.Now()
 	var rec db.AdminSession
 	err := s.db.Where("token_hash = ? AND revoked_at IS NULL AND expires_at > ? AND COALESCE(last_used_at, created_at) > ?",
 		HashToken(token), now, now.Add(-AdminSessionIdle)).First(&rec).Error
 	if err != nil {
-		return "", "", ErrSessionInvalid
+		return "", "", "", ErrSessionInvalid
 	}
 	var u db.AdminUser
 	if err := s.db.First(&u, rec.UserID).Error; err != nil || u.Disabled {
-		return "", "", ErrSessionInvalid
+		return "", "", "", ErrSessionInvalid
 	}
 	// Renew the idle window. Written at most once a minute, so a busy panel does not write on every
 	// request; the idle limit therefore counts from the last recorded use, up to a minute later.
 	if rec.LastUsedAt == nil || now.Sub(*rec.LastUsedAt) > time.Minute {
 		s.db.Model(&db.AdminSession{}).Where("id = ?", rec.ID).Update("last_used_at", now)
 	}
-	return u.Username, u.Role, nil
+	return u.Username, u.Role, rec.Scope, nil
+}
+
+// StartSession creates a full session for an account, after its second factor has been checked.
+func (s *AdminStore) StartSession(username string) (string, time.Time, error) {
+	u, err := s.findUser(username)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return s.NewSession(u.ID)
+}
+
+// AccountFacts are what a login needs to know about an account after its password has been checked.
+// It returns the role and whether the second factor is active.
+func (s *AdminStore) AccountFacts(username string) (role string, twoFactor bool, err error) {
+	u, err := s.findUser(username)
+	if err != nil {
+		return "", false, err
+	}
+	return u.Role, u.TwoFactorActive, nil
 }
 
 // Logout ends a session. It is not an error if the session is already gone.

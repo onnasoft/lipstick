@@ -136,14 +136,14 @@ func (r *router) listAccounts(c *gin.Context) {
 }
 
 // @Summary Create an admin account
-// @Description Creates an account with a role: superuser (manages accounts) or operator (manages domains and visitor users). Superusers only. The password is at least 12 characters.
+// @Description Creates an account with a role: superuser (manages accounts) or operator (manages domains and visitor users). Superusers only. An operator gets its password here (at least 12 characters). A superuser gets no password: the answer holds an invitation token, shown once, valid for 24 hours; whoever holds it chooses the password at POST /invite/accept, and sets up the second factor at its first login. The token is never shown again.
 // @Tags accounts
 // @Security BearerAuth
 // @Accept json
 // @Produce json
 // @Param account body createAccountBody true "Account to create"
-// @Success 200 {object} statusResponse
-// @Failure 400 {object} errorResponse "Bad username, short password, role not superuser or operator, or malformed JSON"
+// @Success 200 {object} accountCreated
+// @Failure 400 {object} errorResponse "Bad username, short password, a password given for a superuser, role not superuser or operator, or malformed JSON"
 // @Failure 401 {object} errorResponse "Missing, expired or invalid session. Error: 'Unauthorized'"
 // @Failure 403 {object} errorResponse "Only a superuser can do this"
 // @Failure 409 {object} errorResponse "An account with that name already exists"
@@ -160,11 +160,31 @@ func (r *router) createAccount(c *gin.Context) {
 		return
 	}
 	setAudit(c, body.Username, map[string]any{"role": body.Role})
+	if body.Role == auth.RoleSuperuser {
+		if body.Password != "" {
+			c.JSON(http.StatusBadRequest, errorResponse{Error: "a superuser is invited, not given a password"})
+			return
+		}
+		token, expires, err := r.admin.store.CreateSuperuserInvite(body.Username)
+		if err != nil {
+			writeAccountError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, accountCreated{Status: "ok", InviteToken: token, ExpiresAt: expires})
+		return
+	}
 	if err := r.admin.store.CreateAdminUser(body.Username, body.Password, body.Role); err != nil {
 		writeAccountError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, statusResponse{Status: "ok"})
+	c.JSON(http.StatusOK, accountCreated{Status: "ok"})
+}
+
+// accountCreated is the answer of creating an account. A superuser's answer holds its invitation.
+type accountCreated struct {
+	Status      string    `json:"status" example:"ok"`
+	InviteToken string    `json:"inviteToken,omitempty" example:"q8Vx2nqT1sK9wEZl0cHjR3pYb7LmUo4aGdNfXiTr5Ys"`
+	ExpiresAt   time.Time `json:"expiresAt,omitempty"`
 }
 
 // @Summary Reset an account's password

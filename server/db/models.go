@@ -89,6 +89,24 @@ type AdminUser struct {
 	Role         string `gorm:"not null;default:'superuser'"`
 	Disabled     bool   `gorm:"not null;default:false"`
 	CreatedAt    time.Time
+	// TwoFactorSecret is the TOTP secret, encrypted at rest. Empty means none has been set up.
+	TwoFactorSecret string `gorm:"size:512;not null;default:''"`
+	// TwoFactorActive is set once the first code has been confirmed. Only then does login need a code.
+	TwoFactorActive bool `gorm:"not null;default:false"`
+	// TwoFactorStep is the last time step whose code was accepted, so a code is used once.
+	TwoFactorStep int64 `gorm:"not null;default:0"`
+	// InviteHash is the SHA-256 of a pending invitation's token; empty when there is none.
+	InviteHash    string `gorm:"size:64;not null;default:'';index"`
+	InviteExpires *time.Time
+}
+
+// AdminRecoveryCode is a single-use code that replaces the authenticator code once. Only its hash is
+// stored.
+type AdminRecoveryCode struct {
+	ID       uint   `gorm:"primary_key"`
+	UserID   uint   `gorm:"not null;index"`
+	CodeHash string `gorm:"size:64;not null;index"`
+	UsedAt   *time.Time
 }
 
 // AdminSession is a login token of an admin user. Only its SHA-256 hash is stored.
@@ -99,6 +117,9 @@ type AdminSession struct {
 	ExpiresAt time.Time `gorm:"not null;index"`
 	RevokedAt *time.Time
 	CreatedAt time.Time
+	// Scope is what the token may do: "full" (a normal session), "second_factor" (only the code
+	// that completes a login) or "enroll" (only the setup of the authenticator).
+	Scope string `gorm:"not null;default:'full'"`
 	// LastUsedAt is the last time the session was used. A session idle for longer than the idle
 	// limit is refused even before ExpiresAt. Nil for sessions made before this column existed.
 	LastUsedAt *time.Time

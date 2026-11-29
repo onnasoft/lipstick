@@ -36,6 +36,7 @@ var migrations = []migration{
 	{6, "tunnel clients are published by every server, for the cluster view", nodeClientsTable},
 	{7, "one traffic row per domain and day, shared by every server", dailyConsumptionUnique},
 	{8, "accepted signed visitor requests are kept in the database, shared by every server", visitorNoncesTable},
+	{9, "two-factor authentication for superusers: secrets, recovery codes, invitations, session scope", twoFactorSchema},
 }
 
 // backupFunc takes a copy of the database before schema changes are applied to a database that
@@ -277,4 +278,10 @@ func dailyConsumptionUnique(tx *gorm.DB) error {
 // visitorNoncesTable creates the table of accepted signed visitor requests. Idempotent.
 func visitorNoncesTable(tx *gorm.DB) error {
 	return tx.AutoMigrate(&VisitorNonce{})
+}
+
+// twoFactorSchema adds the columns of two-factor authentication and the recovery-code table.
+// AutoMigrate only adds what is missing, so it is safe to run again.
+func twoFactorSchema(tx *gorm.DB) error {
+	return tx.AutoMigrate(&AdminUser{}, &AdminSession{}, &AdminRecoveryCode{})
 }

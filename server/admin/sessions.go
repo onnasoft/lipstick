@@ -16,7 +16,17 @@ import (
 type adminStore interface {
 	Login(username, password string) (uint, error)
 	NewSession(userID uint) (string, time.Time, error)
+	NewScopedSession(userID uint, scope string, ttl time.Duration) (string, time.Time, error)
 	Authenticate(token string) (username, role string, err error)
+	AuthenticateAny(token string) (username, role, scope string, err error)
+	StartSession(username string) (string, time.Time, error)
+	AccountFacts(username string) (role string, twoFactor bool, err error)
+	CreateSuperuserInvite(username string) (string, time.Time, error)
+	AcceptInvite(token, password string) (string, error)
+	BeginTwoFactorSetup(username string) (secret, uri string, err error)
+	ConfirmTwoFactor(username, code string) ([]string, error)
+	VerifyTwoFactor(username, code string) error
+	RegenerateRecoveryCodes(username, code string) ([]string, error)
 	Logout(token string) error
 	RevokeAllSessions(username string) error
 	ChangeOwnPassword(username, current, next string) error
@@ -123,6 +133,9 @@ type loginResponse struct {
 	Username  string    `json:"username" example:"jtorres"`
 	Token     string    `json:"token" example:"q8Vx2nqT1sK9wEZl0cHjR3pYb7LmUo4aGdNfXiTr5Ys"`
 	ExpiresAt time.Time `json:"expiresAt"`
+	// Step is empty for a full session. "second_factor" and "enroll" mean the token completes only
+	// that step: see POST /login/second-factor and the /account/2fa/enroll endpoints.
+	Step string `json:"step,omitempty" example:"second_factor"`
 }
 
 // sessionFromRequest returns the session token of the request. A Bearer header
@@ -143,11 +156,20 @@ func sessionFromRequest(req *http.Request) (token string, fromCookie bool) {
 // publicPaths need no session: the health check, the two login endpoints, and the
 // files the login page loads. Everything else is behind the session gate.
 var publicPaths = map[string]bool{
-	"/health":    true,
-	"/metrics":   true,
-	"/ready":     true,
-	"/login":     true,
-	"/web/login": true,
+	"/health":        true,
+	"/metrics":       true,
+	"/ready":         true,
+	"/login":         true,
+	"/web/login":     true,
+	"/invite/accept": true,
+	"/invite":        true,
+}
+
+// scopedPaths are the steps a login in progress may reach, and the scope each one needs.
+var scopedPaths = map[string]string{
+	"/login/second-factor":        auth.ScopeSecondFactor,
+	"/account/2fa/enroll/start":   auth.ScopeEnroll,
+	"/account/2fa/enroll/confirm": auth.ScopeEnroll,
 }
 
 // publicPrefixes are the files of the panel and its login page. They hold no data.
@@ -183,10 +205,13 @@ func (r *router) sessionGate() gin.HandlerFunc {
 			return
 		}
 		token, fromCookie := sessionFromRequest(c.Request)
-		user, role := "", ""
+		user, role, scope := "", "", ""
 		if token != "" && r.admin.store != nil {
-			if name, userRole, err := r.admin.store.Authenticate(token); err == nil {
-				user, role = name, userRole
+			if name, userRole, sc, err := r.admin.store.AuthenticateAny(token); err == nil {
+				// A full session reaches everything. A login step's token reaches only its own step.
+				if sc == auth.ScopeFull || scopedPaths[c.Request.URL.Path] == sc {
+					user, role, scope = name, userRole, sc
+				}
 			}
 		}
 		if user == "" {
@@ -207,6 +232,7 @@ func (r *router) sessionGate() gin.HandlerFunc {
 		}
 		c.Set("adminUser", user)
 		c.Set("adminRole", role)
+		c.Set("adminScope", scope)
 		c.Next()
 	}
 }
@@ -222,32 +248,57 @@ func (r *router) authorized(c *gin.Context) bool {
 	return false
 }
 
-// issueSession checks the credentials, applies the lock, and creates a session.
-// wait is set when the account is locked.
-func (r *router) issueSession(username, password string) (token string, expires time.Time, wait time.Duration, status int, message string) {
+// Login steps. A superuser's login has a step after the password: "second_factor" when the account
+// has its authenticator active, "enroll" when it does not yet. The token of such a step can only
+// complete that step. A login with no step is a full session.
+const (
+	stepDone         = ""
+	stepSecondFactor = "second_factor"
+	stepEnroll       = "enroll"
+)
+
+// issueSession checks the password, applies the lock, and creates the token of the login's first
+// step. wait is set when the account is locked. For a superuser the failure count is cleared only when
+// the login is complete, so a correct password does not reset the count for the codes that follow.
+func (r *router) issueSession(username, password string) (token string, expires time.Time, step string, wait time.Duration, status int, message string) {
 	g := r.guard()
 	wait, err := g.LoginBlocked(username)
 	if err != nil {
-		return "", time.Time{}, 0, http.StatusServiceUnavailable, "the login could not be checked; try again"
+		return "", time.Time{}, "", 0, http.StatusServiceUnavailable, "the login could not be checked; try again"
 	}
 	if wait > 0 {
-		return "", time.Time{}, wait, http.StatusTooManyRequests, "too many failed logins; wait before trying again"
+		return "", time.Time{}, "", wait, http.StatusTooManyRequests, "too many failed logins; wait before trying again"
 	}
 	userID, err := r.admin.store.Login(username, password)
 	if err != nil {
 		if rerr := g.RecordLoginFailure(username); rerr != nil {
 			logger.Default.Error("cannot count a failed login:", rerr)
 		}
-		return "", time.Time{}, 0, http.StatusUnauthorized, "invalid username or password"
+		return "", time.Time{}, "", 0, http.StatusUnauthorized, "invalid username or password"
+	}
+	role, twoFactor, err := r.admin.store.AccountFacts(username)
+	if err != nil {
+		return "", time.Time{}, "", 0, http.StatusInternalServerError, "unable to create a session"
+	}
+	if role == auth.RoleSuperuser {
+		scope, next := auth.ScopeEnroll, stepEnroll
+		if twoFactor {
+			scope, next = auth.ScopeSecondFactor, stepSecondFactor
+		}
+		token, expires, err = r.admin.store.NewScopedSession(userID, scope, auth.PendingLoginTTL)
+		if err != nil {
+			return "", time.Time{}, "", 0, http.StatusInternalServerError, "unable to create a session"
+		}
+		return token, expires, next, 0, http.StatusOK, ""
 	}
 	token, expires, err = r.admin.store.NewSession(userID)
 	if err != nil {
-		return "", time.Time{}, 0, http.StatusInternalServerError, "unable to create a session"
+		return "", time.Time{}, "", 0, http.StatusInternalServerError, "unable to create a session"
 	}
 	if rerr := g.ClearLoginFailures(username); rerr != nil {
 		logger.Default.Error("cannot clear the failed logins:", rerr)
 	}
-	return token, expires, 0, http.StatusOK, ""
+	return token, expires, stepDone, 0, http.StatusOK, ""
 }
 
 // @Summary Log in
@@ -272,7 +323,7 @@ func (r *router) login(c *gin.Context) {
 	}
 	c.Set(auditActorKey, body.Username)
 	setAudit(c, body.Username, map[string]any{"via": "api"})
-	token, expires, wait, status, message := r.issueSession(body.Username, body.Password)
+	token, expires, step, wait, status, message := r.issueSession(body.Username, body.Password)
 	if status == http.StatusTooManyRequests {
 		c.Header("Retry-After", wait.Round(time.Second).String())
 	}
@@ -280,7 +331,7 @@ func (r *router) login(c *gin.Context) {
 		c.JSON(status, errorResponse{Error: message})
 		return
 	}
-	c.JSON(http.StatusOK, loginResponse{Username: body.Username, Token: token, ExpiresAt: expires})
+	c.JSON(http.StatusOK, loginResponse{Username: body.Username, Token: token, ExpiresAt: expires, Step: step})
 }
 
 // @Summary Log in to the web panel
@@ -310,7 +361,7 @@ func (r *router) webLogin(c *gin.Context) {
 	}
 	c.Set(auditActorKey, body.Username)
 	setAudit(c, body.Username, map[string]any{"via": "panel"})
-	token, expires, wait, status, message := r.issueSession(body.Username, body.Password)
+	token, expires, step, wait, status, message := r.issueSession(body.Username, body.Password)
 	if status == http.StatusTooManyRequests {
 		c.Header("Retry-After", wait.Round(time.Second).String())
 	}
@@ -319,7 +370,7 @@ func (r *router) webLogin(c *gin.Context) {
 		return
 	}
 	setSessionCookie(c, token, expires)
-	c.JSON(http.StatusOK, webLoginResponse{Username: body.Username, ExpiresAt: expires})
+	c.JSON(http.StatusOK, webLoginResponse{Username: body.Username, ExpiresAt: expires, Step: step})
 }
 
 // @Summary Log out

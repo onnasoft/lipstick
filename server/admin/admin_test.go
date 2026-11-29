@@ -63,7 +63,32 @@ func (f fakeSessions) Authenticate(token string) (string, string, error) {
 	}
 	return "", "", errFakeLogin
 }
-func (f fakeSessions) Logout(string) error                            { return nil }
+func (f fakeSessions) Logout(string) error { return nil }
+func (f fakeSessions) NewScopedSession(uint, string, time.Duration) (string, time.Time, error) {
+	return "", time.Time{}, errFakeLogin
+}
+func (f fakeSessions) AuthenticateAny(token string) (string, string, string, error) {
+	u, r, err := f.Authenticate(token)
+	return u, r, auth.ScopeFull, err
+}
+func (f fakeSessions) StartSession(string) (string, time.Time, error) {
+	return "", time.Time{}, errFakeLogin
+}
+func (f fakeSessions) CreateSuperuserInvite(string) (string, time.Time, error) {
+	return "", time.Time{}, errFakeLogin
+}
+func (f fakeSessions) AcceptInvite(string, string) (string, error) { return "", errFakeLogin }
+func (f fakeSessions) AccountFacts(string) (string, bool, error) {
+	return auth.RoleOperator, false, nil
+}
+func (f fakeSessions) BeginTwoFactorSetup(string) (string, string, error) {
+	return "", "", errFakeLogin
+}
+func (f fakeSessions) ConfirmTwoFactor(string, string) ([]string, error) { return nil, errFakeLogin }
+func (f fakeSessions) VerifyTwoFactor(string, string) error              { return errFakeLogin }
+func (f fakeSessions) RegenerateRecoveryCodes(string, string) ([]string, error) {
+	return nil, errFakeLogin
+}
 func (f fakeSessions) ChangeOwnPassword(string, string, string) error { return nil }
 func (f fakeSessions) CreateAdminUser(string, string, string) error   { return nil }
 func (f fakeSessions) ResetAdminPassword(string, string) error        { return nil }

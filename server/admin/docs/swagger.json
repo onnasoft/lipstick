@@ -62,6 +62,187 @@
                 }
             }
         },
+        "/account/2fa/enroll/confirm": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Activates the second factor with a code from the app, and returns the recovery codes. They are shown once. The login then completes: the answer is a full session (for the panel, the cookie is replaced).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "session"
+                ],
+                "summary": "Confirm the authenticator setup",
+                "parameters": [
+                    {
+                        "description": "The code from the app",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/admin.codeBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.enrollConfirmResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "The body is not JSON with code",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "The code is not valid. Error: 'the code is not valid'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "This step is not open to this session",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The second factor is already active, or was never started",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many failed logins; the Retry-After header says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/account/2fa/enroll/start": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For a superuser whose login is at the enrollment step. Creates a secret and returns it with its otpauth address, for an authenticator app. The secret is not active until a code from the app is confirmed; calling this again replaces an unconfirmed secret.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "session"
+                ],
+                "summary": "Start the authenticator setup",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.enrollStartResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing, expired or invalid session token. Error: 'Unauthorized'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "This step is not open to this session",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The second factor is already active",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/account/2fa/recovery-codes": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Makes ten new recovery codes and ends the old ones. Needs a current code from the authenticator, not a recovery code. The codes are shown once.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Replace the recovery codes",
+                "parameters": [
+                    {
+                        "description": "A current code from the authenticator",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/admin.codeBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.recoveryCodesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "The body is not JSON with code",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing, expired or invalid session token. Error: 'Unauthorized'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "The X-Lipstick-CSRF header is missing, or the session is not a full one",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The second factor is not active",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many failed logins; the Retry-After header says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/account/password": {
             "post": {
                 "security": [
@@ -225,7 +406,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates an account with a role: superuser (manages accounts) or operator (manages domains and visitor users). Superusers only. The password is at least 12 characters.",
+                "description": "Creates an account with a role: superuser (manages accounts) or operator (manages domains and visitor users). Superusers only. An operator gets its password here (at least 12 characters). A superuser gets no password: the answer holds an invitation token, shown once, valid for 24 hours; whoever holds it chooses the password at POST /invite/accept, and sets up the second factor at its first login. The token is never shown again.",
                 "consumes": [
                     "application/json"
                 ],
@@ -251,11 +432,11 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/admin.statusResponse"
+                            "$ref": "#/definitions/admin.accountCreated"
                         }
                     },
                     "400": {
-                        "description": "Bad username, short password, role not superuser or operator, or malformed JSON",
+                        "description": "Bad username, short password, a password given for a superuser, role not superuser or operator, or malformed JSON",
                         "schema": {
                             "$ref": "#/definitions/admin.errorResponse"
                         }
@@ -1908,6 +2089,46 @@
                 }
             }
         },
+        "/invite/accept": {
+            "post": {
+                "description": "Sets the password of the superuser account the invitation was made for. The invitation works once. The account then signs in with that password, and sets up its second factor at that login. Needs no session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "accounts"
+                ],
+                "summary": "Accept an invitation",
+                "parameters": [
+                    {
+                        "description": "The invitation token and the chosen password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/admin.acceptInviteBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.statusResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "The invitation is not valid or has expired, the password is short, or the body is malformed",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/limits": {
             "get": {
                 "security": [
@@ -1996,6 +2217,69 @@
                     },
                     "503": {
                         "description": "The change was not made: the audit log is not available",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/login/second-factor": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Completes a superuser's login. The request carries the token the password step gave, as a Bearer header or the session cookie, and a code from the authenticator or one recovery code. Five wrong codes or passwords lock the account for 15 minutes. The answer is a full session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "session"
+                ],
+                "summary": "Finish a login with the second factor",
+                "parameters": [
+                    {
+                        "description": "The code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/admin.codeBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A full session. For the panel the token is in the session cookie instead.",
+                        "schema": {
+                            "$ref": "#/definitions/admin.loginResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "The body is not JSON with code",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "The code is not valid. Error: 'the code is not valid'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "This token is not for a second factor",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many failed logins; the Retry-After header says how long to wait",
                         "schema": {
                             "$ref": "#/definitions/admin.errorResponse"
                         }
@@ -2314,6 +2598,35 @@
         }
     },
     "definitions": {
+        "admin.acceptInviteBody": {
+            "type": "object",
+            "properties": {
+                "password": {
+                    "type": "string",
+                    "example": "a-password-of-12-or-more"
+                },
+                "token": {
+                    "type": "string",
+                    "example": "q8Vx2nqT1sK9wEZl0cHjR3pYb7LmUo4aGdNfXiTr5Ys"
+                }
+            }
+        },
+        "admin.accountCreated": {
+            "type": "object",
+            "properties": {
+                "expiresAt": {
+                    "type": "string"
+                },
+                "inviteToken": {
+                    "type": "string",
+                    "example": "q8Vx2nqT1sK9wEZl0cHjR3pYb7LmUo4aGdNfXiTr5Ys"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "ok"
+                }
+            }
+        },
         "admin.accountInfo": {
             "type": "object",
             "properties": {
@@ -2386,6 +2699,15 @@
                 },
                 "clustered": {
                     "type": "boolean"
+                }
+            }
+        },
+        "admin.codeBody": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "123456"
                 }
             }
         },
@@ -2541,6 +2863,43 @@
                 }
             }
         },
+        "admin.enrollConfirmResponse": {
+            "type": "object",
+            "properties": {
+                "expiresAt": {
+                    "type": "string"
+                },
+                "recoveryCodes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "ABCDE-FGHIJ"
+                    ]
+                },
+                "token": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "jtorres"
+                }
+            }
+        },
+        "admin.enrollStartResponse": {
+            "type": "object",
+            "properties": {
+                "otpauthUri": {
+                    "type": "string",
+                    "example": "otpauth://totp/Lipstick:jtorres?secret=JBSWY3DPEHPK3PXP\u0026issuer=Lipstick"
+                },
+                "secret": {
+                    "type": "string",
+                    "example": "JBSWY3DPEHPK3PXP"
+                }
+            }
+        },
         "admin.errorResponse": {
             "type": "object",
             "properties": {
@@ -2616,6 +2975,11 @@
                 "expiresAt": {
                     "type": "string"
                 },
+                "step": {
+                    "description": "Step is empty for a full session. \"second_factor\" and \"enroll\" mean the token completes only\nthat step: see POST /login/second-factor and the /account/2fa/enroll endpoints.",
+                    "type": "string",
+                    "example": "second_factor"
+                },
                 "token": {
                     "type": "string",
                     "example": "q8Vx2nqT1sK9wEZl0cHjR3pYb7LmUo4aGdNfXiTr5Ys"
@@ -2679,6 +3043,20 @@
                 "status": {
                     "type": "string",
                     "example": "ready"
+                }
+            }
+        },
+        "admin.recoveryCodesResponse": {
+            "type": "object",
+            "properties": {
+                "recoveryCodes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "ABCDE-FGHIJ"
+                    ]
                 }
             }
         },
@@ -2842,6 +3220,10 @@
             "properties": {
                 "expiresAt": {
                     "type": "string"
+                },
+                "step": {
+                    "type": "string",
+                    "example": "second_factor"
                 },
                 "username": {
                     "type": "string",
