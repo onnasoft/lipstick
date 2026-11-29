@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/OnnaSoft/lipstick/helper"
@@ -85,6 +86,10 @@ type Manager struct {
 	persist        *persister
 	nodeStop       chan struct{} // closes to stop publishing this server's state, see nodestatus.go
 	statusDB       *gorm.DB      // where the cluster status is published, see StartNodeStatus
+	listenMu       sync.Mutex    // guards tunnelListener and draining
+	tunnelListener net.Listener  // the listener of tunnel clients, closed by Drain
+	draining       bool          // set by Drain: the tunnel listener closing is then expected
+	visitsInFlight atomic.Int64  // visits waiting for their reply, across the hubs of this server
 	health         func() bool   // whether this server is ready to take visits, see SetHealth
 	nodeDone       chan struct{}
 	nonces         nonceCache
@@ -128,6 +133,7 @@ func (m *Manager) getOrCreateHub(domain string) *NetworkHub {
 	hub.pacer = limits.NewPacer(m.bandwidthFor(domain), nil)
 	hub.idleTimeout = m.visitorIdle()
 	hub.route = m.routeVisitor
+	hub.visitsInFlight = &m.visitsInFlight
 	hub.requests = m.reqlog
 	// When the hub stops for lack of clients, forget it. CompareAndDelete leaves
 	// a newer hub for the same domain alone.
@@ -250,13 +256,21 @@ func (manager *Manager) Listen() {
 	}
 
 	if engineErr := manager.ServeListener(listener); engineErr != nil {
-		log.Fatalf("manager stopped serving: %v", engineErr)
+		manager.listenMu.Lock()
+		expected := manager.draining
+		manager.listenMu.Unlock()
+		if !expected {
+			log.Fatalf("manager stopped serving: %v", engineErr)
+		}
 	}
 }
 
 // ServeListener serves the manager API and tunnel connections on an already open
 // listener. Listen uses it, and the integration tests use it too.
 func (manager *Manager) ServeListener(listener net.Listener) error {
+	manager.listenMu.Lock()
+	manager.tunnelListener = listener
+	manager.listenMu.Unlock()
 	return manager.engine.RunListener(NewCustomListener(listener, manager))
 }
 
@@ -390,4 +404,28 @@ func (manager *Manager) RoutePassthrough(domain string, conn net.Conn, prefix []
 	}
 	visitor := &helper.RemoteConn{Conn: helper.NewConnWithBuffer(admitted, prefix), Domain: domain}
 	return hub.takePassthrough(visitor, localPort(conn))
+}
+
+// Drain takes the server out of service without cutting the visits in progress. It announces that
+// this server is leaving, so the others stop choosing it; stops accepting tunnel clients; and waits up
+// to timeout for the open visitor connections to finish. The caller stops the visitor listener first,
+// so no new visit comes in. It returns how many visitor connections were still open when the wait
+// ended; Close then closes them.
+func (manager *Manager) Drain(timeout time.Duration) int {
+	manager.announceLeaving()
+	manager.listenMu.Lock()
+	manager.draining = true
+	if manager.tunnelListener != nil {
+		manager.tunnelListener.Close()
+	}
+	manager.listenMu.Unlock()
+
+	deadline := time.Now().Add(timeout)
+	for {
+		open := int(manager.visitsInFlight.Load())
+		if open == 0 || time.Now().After(deadline) {
+			return open
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }

@@ -27,6 +27,9 @@ import (
 	"github.com/OnnaSoft/lipstick/server/manager"
 )
 
+// shutdownTimeout is how long a stopping server waits for the visits in progress.
+const shutdownTimeout = 30 * time.Second
+
 // version is the release the binary is built from. The release build sets it with
 // -ldflags "-X main.version=<tag>"; a local build keeps "dev".
 var version = "dev"
@@ -244,6 +247,15 @@ func main() {
 	<-interrupt
 	draining.Store(true)
 	fmt.Println("Desconectando...")
+	// Stop taking new visits and tunnel clients, let the visits in progress finish (up to
+	// shutdownTimeout), then close everything that is left.
+	proxy.Close()
+	if dtlsProxy != nil {
+		dtlsProxy.Close()
+	}
+	if open := manager.Drain(shutdownTimeout); open > 0 {
+		logger.Default.Info("Shutdown: closing", open, "visitor connections that did not finish in", shutdownTimeout)
+	}
 	manager.Close()
 }
 

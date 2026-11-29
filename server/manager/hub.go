@@ -98,6 +98,9 @@ type NetworkHub struct {
 	// route hands a visitor to another server of the cluster when this server has
 	// no tunnel client for the domain. It is nil on a single server. See cluster.go.
 	route func(domain string, visitor *helper.RemoteConn, port int)
+	// visitsInFlight counts the visits of this server with a request waiting for its reply; the
+	// manager's drain waits for it to reach zero. Set by the manager.
+	visitsInFlight *atomic.Int64
 
 	// muxes are the authenticated sessions of tunnel clients. See mux.go.
 	muxMu   sync.Mutex
@@ -206,6 +209,14 @@ func (hub *NetworkHub) syncConnections(pipe net.Conn, destination net.Conn) {
 	// answered with 504 by the reply loop below.
 	var requestAt atomic.Int64
 	var answered atomic.Bool
+	// inFlight is true while this connection has a request that has not been answered yet. It is
+	// counted in visitsInFlight for that time only, so an idle keep-alive connection does not count.
+	var inFlight atomic.Bool
+	defer func() {
+		if inFlight.Swap(false) && hub.visitsInFlight != nil {
+			hub.visitsInFlight.Add(-1)
+		}
+	}()
 	// lastActive is when data last moved in either direction. A connection silent for
 	// idleTimeout with no request waiting is closed; see the poll loop below.
 	var lastActive atomic.Int64
@@ -222,6 +233,9 @@ func (hub *NetworkHub) syncConnections(pipe net.Conn, destination net.Conn) {
 				requestAt.Store(time.Now().UnixNano())
 				lastActive.Store(time.Now().UnixNano())
 				answered.Store(false)
+				if inFlight.CompareAndSwap(false, true) && hub.visitsInFlight != nil {
+					hub.visitsInFlight.Add(1)
+				}
 				hub.pace(n)
 				written, werr := destination.Write(buffer[:n])
 				originToDest += int64(written)
@@ -247,6 +261,10 @@ func (hub *NetworkHub) syncConnections(pipe net.Conn, destination net.Conn) {
 		n, err := destination.Read(buffer)
 		if n > 0 {
 			lastActive.Store(time.Now().UnixNano())
+			// The first byte of a reply ends the request in flight.
+			if inFlight.Swap(false) && hub.visitsInFlight != nil {
+				hub.visitsInFlight.Add(-1)
+			}
 			// The first byte of a reply to the visitor's latest request: the time it took.
 			if !answered.Swap(true) && requestAt.Load() != 0 {
 				connectionLatency.Observe(hub.HubName, time.Since(time.Unix(0, requestAt.Load())).Seconds())

@@ -31,6 +31,7 @@ import (
 	"github.com/OnnaSoft/lipstick/server/auth"
 	"github.com/OnnaSoft/lipstick/server/config"
 	"github.com/OnnaSoft/lipstick/server/db"
+	"github.com/OnnaSoft/lipstick/server/limits"
 	"github.com/OnnaSoft/lipstick/server/traffic"
 	"github.com/gin-gonic/gin"
 	"github.com/pion/dtls/v3"
@@ -157,6 +158,7 @@ type stack struct {
 	apiKey      string
 	managerPort string
 	proxyAddr   string
+	proxy       *helper.ListenerManager // the visitor listener; a test closes it to start a drain
 	dtlsAddr    string
 	intranet    [2]int // reserved port range
 	caFile      string // PEM the client trusts for the server (and any local service it reaches)
@@ -203,6 +205,7 @@ func startStack(t *testing.T, opts stackOptions) *stack {
 		trafficManager: traffic.NewTrafficManager(1 << 40),
 		tlsConfig:      tlsConfig,
 		reqlog:         NewRequestLog(requestLogSize),
+		visitors:       limits.NewVisitors(limits.Defaults(), nil),
 	}
 	configureRouter(m)
 	st.manager = m
@@ -234,6 +237,7 @@ func startStack(t *testing.T, opts stackOptions) *stack {
 	sni := helper.NewSNIListener(raw, tlsConfig)
 	sni.SetRoute(m.RoutePassthrough)
 	proxy := helper.NewListenerManager(sni)
+	st.proxy = proxy
 	proxy.OnTCPConn(func(c net.Conn) { go m.HandleTCPConn(c) })
 	proxy.OnHTTPConn(func(c net.Conn, req *http.Request) { go m.HandleHTTPConn(c, req) })
 	go proxy.ListenAndServe()
