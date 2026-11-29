@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/OnnaSoft/lipstick/helper"
@@ -20,9 +21,15 @@ const acceptRetryDelay = 100 * time.Millisecond
 
 type CustomListener struct {
 	net.Listener
-	conn    chan net.Conn
-	closed  bool
-	manager *Manager
+	conn     chan net.Conn
+	closed   bool
+	manager  *Manager
+	stopOnce sync.Once // closes conn exactly once, from either side that stops first
+}
+
+// stop ends Accept: it closes the channel it reads from, once.
+func (cl *CustomListener) stop() {
+	cl.stopOnce.Do(func() { close(cl.conn) })
 }
 
 func NewCustomListener(l net.Listener, manager *Manager) *CustomListener {
@@ -53,7 +60,7 @@ func (cl *CustomListener) Close() error {
 		return nil
 	}
 	cl.closed = true
-	close(cl.conn)
+	cl.stop()
 	err := cl.Listener.Close()
 	if err != nil {
 		logger.Default.Error("Error closing listener:", err)
@@ -133,6 +140,8 @@ func (cl *CustomListener) acceptConnections() {
 			// The underlying listener can be closed without going through
 			// CustomListener.Close. Stop then, instead of retrying forever.
 			if cl.closed || errors.Is(err, net.ErrClosed) {
+				// Accept waits on conn: end it too, or the server serving this listener waits forever.
+				cl.stop()
 				logger.Default.Debug("Stopped accepting connections, listener is closed")
 				return
 			}

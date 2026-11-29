@@ -241,7 +241,8 @@ func startStack(t *testing.T, opts stackOptions) *stack {
 	proxy.OnTCPConn(func(c net.Conn) { go m.HandleTCPConn(c) })
 	proxy.OnHTTPConn(func(c net.Conn, req *http.Request) { go m.HandleHTTPConn(c, req) })
 	go proxy.ListenAndServe()
-	st.cleanups = append(st.cleanups, func() { raw.Close() })
+	// Close the proxy, not the raw listener under it: the proxy's Close also ends its accept loop.
+	st.cleanups = append(st.cleanups, func() { proxy.Close() })
 
 	// DTLS proxy on its own UDP port.
 	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
@@ -370,7 +371,9 @@ func (st *stack) runClient(c clientConfig) *exec.Cmd {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
+	// The client is stopped with the stack, so a test that closes the stack early (and the leak tests
+	// that run many stacks in one test) does not keep the process and its pipes until the test ends.
+	st.cleanups = append(st.cleanups, func() {
 		cmd.Process.Kill()
 		cmd.Wait()
 		if t.Failed() {
