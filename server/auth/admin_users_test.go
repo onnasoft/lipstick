@@ -221,3 +221,48 @@ func TestLoginTimeDoesNotRevealUnknownNames(t *testing.T) {
 		t.Fatalf("unknown name answers in %v, a wrong password for a real account in %v: the timing reveals the name", unknownName, wrongPassword)
 	}
 }
+
+// Closing all sessions ends every token of that account, and nothing else: another account keeps
+// its sessions. An unknown account is an error, not a silent success.
+func TestRevokeAllSessionsEndsEveryTokenOfTheAccount(t *testing.T) {
+	store, _ := newTestAdminStore(t)
+	for _, name := range []string{"first", "second"} {
+		if err := store.CreateAdminUser(name, strongPassword, RoleSuperuser); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open := func(name string) []string {
+		var tokens []string
+		for i := 0; i < 2; i++ {
+			id, err := store.Login(name, strongPassword)
+			if err != nil {
+				t.Fatal(err)
+			}
+			token, _, err := store.NewSession(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tokens = append(tokens, token)
+		}
+		return tokens
+	}
+	firstTokens := open("first")
+	secondTokens := open("second")
+
+	if err := store.RevokeAllSessions("first"); err != nil {
+		t.Fatal(err)
+	}
+	for _, token := range firstTokens {
+		if _, _, err := store.Authenticate(token); err == nil {
+			t.Fatal("a session of the closed account still works")
+		}
+	}
+	for _, token := range secondTokens {
+		if _, _, err := store.Authenticate(token); err != nil {
+			t.Fatalf("another account lost a session: %v", err)
+		}
+	}
+	if err := store.RevokeAllSessions("nobody"); err == nil {
+		t.Fatal("closing the sessions of an unknown account reported success")
+	}
+}

@@ -35,6 +35,8 @@ type Admin struct {
 	requests    func(q manager.RequestQuery) ([]manager.RequestRecord, error)
 	metrics     func() []metrics.Family // read on each /metrics scrape
 	readiness   func() []string         // names of the conditions not met, see SetReadiness
+	version     string                  // the release the binary was built from, see SetServerInfo
+	started     time.Time               // when this process started, see SetServerInfo
 }
 
 // SetRequestSource sets the function that returns finished requests.

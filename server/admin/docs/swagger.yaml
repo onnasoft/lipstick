@@ -231,6 +231,20 @@ definitions:
         example: operator
         type: string
     type: object
+  admin.serverInfoView:
+    properties:
+      goVersion:
+        example: go1.26.0
+        type: string
+      startedAt:
+        type: string
+      uptimeSeconds:
+        example: 3600
+        type: integer
+      version:
+        example: v0.1.0
+        type: string
+    type: object
   admin.statusResponse:
     properties:
       status:
@@ -508,6 +522,36 @@ paths:
       summary: Change my password
       tags:
       - accounts
+  /account/sessions/revoke-all:
+    post:
+      description: Ends every session of the signed-in account, on every device, including
+        this one. The session cookie is cleared. Changes made with the panel's cookie
+        need the X-Lipstick-CSRF header.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.statusResponse'
+        "401":
+          description: 'Missing, expired or invalid session. Error: ''Unauthorized'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+        "403":
+          description: The X-Lipstick-CSRF header is missing
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+        "500":
+          description: 'The sessions could not be ended. Error: ''Unable to end the
+            sessions'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Close all my sessions
+      tags:
+      - account
   /admin-users:
     get:
       description: Every account with its role and status. Superusers only.
@@ -1851,6 +1895,27 @@ paths:
       summary: Recent HTTP requests
       tags:
       - requests
+  /server:
+    get:
+      description: The release version this binary was built from, when the process
+        started, how long it has been running, and the Go version it was built with.
+        "dev" means a build made without a release version. Read-only; needs a session.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.serverInfoView'
+        "401":
+          description: 'Missing, expired or invalid session. Error: ''Unauthorized'''
+          schema:
+            $ref: '#/definitions/admin.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Server information
+      tags:
+      - server
   /stats:
     get:
       description: Clients, active sessions, pending visitors, bytes since start,

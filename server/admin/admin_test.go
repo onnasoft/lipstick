@@ -70,6 +70,7 @@ func (f fakeSessions) ResetAdminPassword(string, string) error        { return n
 func (f fakeSessions) SetAdminRole(string, string) error              { return nil }
 func (f fakeSessions) SetAdminDisabled(string, bool) error            { return nil }
 func (f fakeSessions) ListAdminUsers() ([]auth.AdminInfo, error)      { return nil, nil }
+func (f fakeSessions) RevokeAllSessions(string) error                 { return nil }
 
 // newTestAdmin builds the API. token is the only session token it accepts.
 func newTestAdmin(token string) *Admin {

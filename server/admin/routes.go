@@ -62,6 +62,8 @@ func configureRouter(admin *Admin) {
 	r.POST("/web/login", router.audited("session.login", nil, router.webLogin))
 	r.GET("/account", router.whoAmI)
 	r.POST("/account/password", router.audited("account.password_change", currentAccount, router.changeOwnPassword))
+	r.POST("/account/sessions/revoke-all", router.audited("account.sessions_revoke_all", currentAccount, router.revokeOwnSessions))
+	r.GET("/server", router.serverInfo)
 	r.GET("/admin-users", router.listAccounts)
 	r.POST("/admin-users", router.audited("admin_account.create", nil, router.createAccount))
 	r.POST("/admin-users/:username/password", router.audited("admin_account.password_reset", targetOf("username"), router.resetAccountPassword))

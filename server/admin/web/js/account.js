@@ -71,9 +71,29 @@
           h("dt", { text: t("Role") }), h("dd", null, [LP.badge(me.role === "superuser" ? t("Superuser") : t("Operator"), "accent")]),
           h("dt", { text: t("Duration") }), h("dd", { text: t("12 hours from sign-in") })
         ]),
-        h("p", { class: "muted mt-4 text-[13px]", text: t("To sign out, use your name in the top bar.") })
+        h("p", { class: "muted mt-4 text-[13px]", text: t("To sign out, use your name in the top bar.") }),
+        h("div", { class: "mt-5 border-t border-line pt-4" }, [
+          h("p", { class: "muted mb-3 text-[13px]", text: t("Lost a device, or think someone else has your session? Close all of them, on every device.") }),
+          h("button", { class: "btn btn-danger", type: "button", text: t("Close all my sessions"), on: { click: closeAll } })
+        ])
       ])
     ]));
+  }
+
+  // closeAll ends every session of this account, this one included. The panel then shows the sign-in form.
+  function closeAll() {
+    LP.confirm({
+      title: t("Close all my sessions?"),
+      text: t("You will be signed out on every device, including this one."),
+      confirmLabel: t("Close all sessions"),
+      danger: true
+    }).then(function (yes) {
+      if (!yes) { return; }
+      LP.api("POST", "/account/sessions/revoke-all").then(function (res) {
+        if (!res.ok) { LP.notify("error", t("Could not close the sessions."), LP.errorText(res, "")); return; }
+        window.location.reload();
+      });
+    });
   }
 
   LP.screens.account = { title: "My account", render: render };

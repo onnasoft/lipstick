@@ -599,11 +599,11 @@ Lipstick exposes local ports to the internet through a reverse tunnel. The main 
 - **Serving:** `GET /admin/js/*` and `/admin/css/*` serve only files that exist in the embedded tree; other names are 404. A test checks that every asset a page names exists.
 - **Roles:** the panel hides the accounts screen for operators and says why; the server refuses their calls as well.
 - **Gaps in the server, not invented in the panel:**
-  1. Close all of my sessions at once (only the current one can be closed).
+  1. Close all of my sessions at once. **Done:** `POST /account/sessions/revoke-all` ends every session of the account, this one included, audited as `account.sessions_revoke_all`; the My account screen has the button, with a confirmation. Changing the password already ended the other sessions.
   2. Visitor users with their creation date and status (the list returns names only). The screen shows names and actions.
   3. Method and status filters on `/requests` (the panel filters up to 500 rows in the browser).
-  4. A read-only server information endpoint: version, uptime, listen addresses.
-  5. An audit log of account and domain changes.
+  4. A read-only server information endpoint. **Partly done:** `GET /server` returns the version (set at build time with `-X main.version`; `dev` for a local build), the start time, the uptime and the Go version. The listen addresses are not shown: they are in `config.yml`, and the Settings screen says so.
+  5. An audit log of account and domain changes. **Already existed:** the Audit log screen (superusers) shows the account and domain changes. The Settings note that said otherwise was out of date and has been removed.
 - **Not verified in a browser here:** the screens were checked for syntax, element ids and the built stylesheet, not by clicking through them.
 
 ### 62. Cluster-wide state in the database; honest health (change)

@@ -135,6 +135,49 @@ const docTemplate = `{
                 }
             }
         },
+        "/account/sessions/revoke-all": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Ends every session of the signed-in account, on every device, including this one. The session cookie is cleared. Changes made with the panel's cookie need the X-Lipstick-CSRF header.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Close all my sessions",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.statusResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing, expired or invalid session. Error: 'Unauthorized'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "The X-Lipstick-CSRF header is missing",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "The sessions could not be ended. Error: 'Unable to end the sessions'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/admin-users": {
             "get": {
                 "security": [
@@ -2086,6 +2129,37 @@ const docTemplate = `{
                 }
             }
         },
+        "/server": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The release version this binary was built from, when the process started, how long it has been running, and the Go version it was built with. \"dev\" means a build made without a release version. Read-only; needs a session.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "server"
+                ],
+                "summary": "Server information",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.serverInfoView"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing, expired or invalid session. Error: 'Unauthorized'",
+                        "schema": {
+                            "$ref": "#/definitions/admin.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/stats": {
             "get": {
                 "security": [
@@ -2524,6 +2598,26 @@ const docTemplate = `{
                 "role": {
                     "type": "string",
                     "example": "operator"
+                }
+            }
+        },
+        "admin.serverInfoView": {
+            "type": "object",
+            "properties": {
+                "goVersion": {
+                    "type": "string",
+                    "example": "go1.26.0"
+                },
+                "startedAt": {
+                    "type": "string"
+                },
+                "uptimeSeconds": {
+                    "type": "integer",
+                    "example": 3600
+                },
+                "version": {
+                    "type": "string",
+                    "example": "v0.1.0"
                 }
             }
         },

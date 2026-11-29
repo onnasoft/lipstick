@@ -5,7 +5,8 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -o /out/lipstick ./server
+ARG VERSION=dev
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=${VERSION}" -o /out/lipstick ./server
 
 # Runtime stage: no shell and no package manager, and it runs as a non-root user.
 FROM gcr.io/distroless/static-debian12:nonroot

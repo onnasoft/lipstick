@@ -17,6 +17,7 @@ type adminStore interface {
 	NewSession(userID uint) (string, time.Time, error)
 	Authenticate(token string) (username, role string, err error)
 	Logout(token string) error
+	RevokeAllSessions(username string) error
 	ChangeOwnPassword(username, current, next string) error
 	CreateAdminUser(username, password, role string) error
 	ResetAdminPassword(username, password string) error

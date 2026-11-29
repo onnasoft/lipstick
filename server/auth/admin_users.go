@@ -328,6 +328,15 @@ func (s *AdminStore) findUser(username string) (db.AdminUser, error) {
 	return u, nil
 }
 
+// RevokeAllSessions ends every session of an account, cookie and token alike, on every device.
+func (s *AdminStore) RevokeAllSessions(username string) error {
+	u, err := s.findUser(username)
+	if err != nil {
+		return err
+	}
+	return s.revokeSessions(u.ID)
+}
+
 func (s *AdminStore) revokeSessions(userID uint) error {
 	now := time.Now()
 	return s.db.Model(&db.AdminSession{}).

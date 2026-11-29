@@ -6,6 +6,25 @@
   var h = LP.h;
   var t = LP.t;
 
+  // serverInfo reads the release version, the start time and the uptime of this process.
+  function serverInfo() {
+    return LP.api("GET", "/server").then(function (res) {
+      if (!res.ok) { throw new Error("server"); }
+      return res.data;
+    });
+  }
+
+  // uptimeText writes a duration in days, hours and minutes.
+  function uptimeText(seconds) {
+    var s = Math.max(0, Math.floor(Number(seconds) || 0));
+    var d = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), mm = Math.floor((s % 3600) / 60);
+    var parts = [];
+    if (d > 0) { parts.push(d + " d"); }
+    if (d > 0 || hh > 0) { parts.push(hh + " h"); }
+    parts.push(mm + " min");
+    return parts.join(" ");
+  }
+
   function languageChoice() {
     var group = h("div", { class: "flex gap-2", role: "radiogroup", "aria-label": t("Language") });
     LP.languages.forEach(function (l) {
@@ -55,10 +74,17 @@
       ])
     ]));
 
-    root.appendChild(h("div", { class: "card mt-4" }, [
-      h("div", { class: "card-head" }, [h("h2", { text: t("Pending on the server") })]),
-      h("p", { class: "muted text-[13px]", text: t("The panel cannot yet: close all your sessions at once, show the server's version and uptime, or read a log of account changes. They are listed in revision.md, item 61.") })
-    ]));
+    var serverCard = h("div", { class: "card mt-4" });
+    root.appendChild(serverCard);
+    LP.load(serverCard, serverInfo, function (info) {
+      serverCard.appendChild(h("div", { class: "card-head" }, [h("h2", { text: t("Server") })]));
+      serverCard.appendChild(h("dl", { class: "kv" }, [
+        h("dt", { text: t("Version") }), h("dd", { class: "font-mono", text: info.version }),
+        h("dt", { text: t("Started") }), h("dd", { text: LP.fmt.date(info.startedAt) }),
+        h("dt", { text: t("Running for") }), h("dd", { text: uptimeText(info.uptimeSeconds) }),
+        h("dt", { text: t("Go version") }), h("dd", { class: "font-mono", text: info.goVersion })
+      ]));
+    });
   }
 
   LP.screens.settings = { title: "Settings", render: render };

@@ -27,7 +27,12 @@ import (
 	"github.com/OnnaSoft/lipstick/server/manager"
 )
 
+// version is the release the binary is built from. The release build sets it with
+// -ldflags "-X main.version=<tag>"; a local build keeps "dev".
+var version = "dev"
+
 func main() {
+	started := time.Now()
 	conf, err := config.GetConfig()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error de configuración:")
@@ -150,6 +155,7 @@ func main() {
 	}
 	admin := admin.SetupAdmin(conf.Admin.Address, auth.MakeAdminStore(), tlsConfig)
 	admin.SetDomainChangedHook(manager.DomainChanged)
+	admin.SetServerInfo(version, started)
 	// The state of every server goes to the database, and the admin reads it back from
 	// there, so any server of a cluster answers with the same numbers.
 	hostname, _ := os.Hostname()

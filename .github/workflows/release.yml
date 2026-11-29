@@ -55,7 +55,7 @@ jobs:
           go-version-file: go.mod
       - name: Build the server and the client
         run: |
-          CGO_ENABLED=0 go build -trimpath -o dist/lipstickd ./server
+          CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=${GITHUB_REF_NAME}" -o dist/lipstickd ./server
           CGO_ENABLED=0 go build -trimpath -o dist/lipstick ./client
           (cd dist && sha256sum lipstickd lipstick > SHA256SUMS)
       - name: Publish the release
