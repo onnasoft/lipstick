@@ -249,10 +249,34 @@ func (s *AdminStore) ListAdminUsers() ([]AdminInfo, error) {
 // wrong passwords and disabled accounts all give the same error.
 func (s *AdminStore) Login(username, password string) (uint, error) {
 	u, err := s.findUser(username)
-	if err != nil || u.Disabled || !verifyPassword(u.PasswordHash, password) {
+	// The password is always checked, against a dummy hash when there is no account to check it
+	// against. Otherwise an unknown or disabled name answers faster than a wrong password, and the
+	// timing shows which names exist.
+	hash := dummyPasswordHash()
+	if err == nil {
+		hash = u.PasswordHash
+	}
+	ok := verifyPassword(hash, password)
+	if err != nil || u.Disabled || !ok {
 		return 0, ErrBadLogin
 	}
 	return u.ID, nil
+}
+
+var (
+	dummyOnce sync.Once
+	dummyHash string
+)
+
+// dummyPasswordHash returns a hash of a random password, made once, with the same cost as a real
+// account's hash.
+func dummyPasswordHash() string {
+	dummyOnce.Do(func() {
+		random := make([]byte, 32)
+		_, _ = rand.Read(random)
+		dummyHash, _ = hashPassword(base64.RawStdEncoding.EncodeToString(random))
+	})
+	return dummyHash
 }
 
 // NewSession creates a login token for an account. It is returned once.

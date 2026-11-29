@@ -199,5 +199,10 @@ func pgBackup(conf config.DatabaseConfig, dir string, fromVersion int) (string, 
 	if info.Size() == 0 {
 		return "", fmt.Errorf("pg_dump wrote an empty file %s", path)
 	}
+	// The copy holds every table: domains, visitor users, request history and the audit log. It is
+	// readable by its owner only, whatever the umask of the process.
+	if err := os.Chmod(path, 0o600); err != nil {
+		return "", fmt.Errorf("cannot restrict the backup %s: %w", path, err)
+	}
 	return path, nil
 }

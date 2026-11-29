@@ -2,6 +2,7 @@ package auth
 
 import (
 	"path/filepath"
+	"sort"
 	"testing"
 	"time"
 
@@ -193,5 +194,30 @@ func TestChangeOwnPasswordNeedsTheCurrentOne(t *testing.T) {
 	}
 	if _, err := s.Login("jtorres", "a-brand-new-password"); err != nil {
 		t.Fatalf("new password refused: %v", err)
+	}
+}
+
+// A name that does not exist must take as long to refuse as a wrong password for a real account,
+// so the answer does not reveal which names exist. The check takes the median of several runs, and
+// compares the two with a generous margin, because timing on a loaded machine is noisy.
+func TestLoginTimeDoesNotRevealUnknownNames(t *testing.T) {
+	store, _ := newTestAdminStore(t)
+	if err := store.CreateAdminUser("realuser", strongPassword, RoleSuperuser); err != nil {
+		t.Fatal(err)
+	}
+	median := func(name, password string) time.Duration {
+		var samples []time.Duration
+		for i := 0; i < 5; i++ {
+			start := time.Now()
+			store.Login(name, password)
+			samples = append(samples, time.Since(start))
+		}
+		sort.Slice(samples, func(i, j int) bool { return samples[i] < samples[j] })
+		return samples[len(samples)/2]
+	}
+	wrongPassword := median("realuser", "wrong-password")
+	unknownName := median("nobody-here", "wrong-password")
+	if unknownName < wrongPassword/2 {
+		t.Fatalf("unknown name answers in %v, a wrong password for a real account in %v: the timing reveals the name", unknownName, wrongPassword)
 	}
 }

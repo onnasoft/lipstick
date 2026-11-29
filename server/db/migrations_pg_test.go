@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"os"
 	"testing"
 
 	"github.com/OnnaSoft/lipstick/server/config"
@@ -79,5 +80,22 @@ func TestPostgresMigrationsAndRealBackup(t *testing.T) {
 	var d Domain
 	if err := existing.Where("name = ?", "robot.example.com").First(&d).Error; err != nil {
 		t.Fatalf("existing row lost: %v", err)
+	}
+}
+
+// The backup file is readable by its owner only, whatever the process umask.
+func TestPostgresBackupFileIsOwnerOnly(t *testing.T) {
+	conf := pgTestConfig(t)
+	dir := t.TempDir()
+	path, err := pgBackup(conf, dir, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o600 {
+		t.Fatalf("backup mode %o, want 600", mode)
 	}
 }
