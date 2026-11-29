@@ -43,6 +43,11 @@ arrancar y **no los recarga**: para usar un certificado nuevo hay que reiniciar.
 **Renovación.** Cada renovación exige un reinicio del servidor. Programe la renovación y el reinicio
 juntos, y compruebe la fecha con el comando anterior después.
 
+**Caducidad.** El servidor exporta la fecha de caducidad en la métrica
+`lipstick_tls_certificate_expiry_timestamp_seconds` (segundos Unix). Avisa en el log durante los 30
+días anteriores a la caducidad, y registra un error cuando ya ha caducado. Vigile esa métrica: el
+aviso del log llega tarde si nadie lo lee.
+
 **Certificado generado.** Si faltan los dos archivos, un servidor único crea un certificado
 autofirmado al arrancar. Sirve para pruebas. Con un certificado autofirmado los clientes necesitan
 desactivar la verificación o confiar en el certificado a mano; no lo use en producción.

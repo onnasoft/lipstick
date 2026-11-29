@@ -4,6 +4,7 @@ import (
 	"runtime"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/OnnaSoft/lipstick/server/metrics"
 )
@@ -83,6 +84,12 @@ var (
 
 // Metrics returns the server's families for /metrics. Each value is read when asked,
 // so the numbers are current at scrape time.
+// certNotAfter is the expiry of the server certificate, Unix seconds. Zero means unknown.
+var certNotAfter atomic.Int64
+
+// SetCertificateExpiry records when the server certificate stops being valid.
+func SetCertificateExpiry(t time.Time) { certNotAfter.Store(t.Unix()) }
+
 func (manager *Manager) Metrics() []metrics.Family {
 	var clients, sessions, pending, bytesSince []metrics.Sample
 	var totalClients, totalSessions, totalPending float64
@@ -127,6 +134,7 @@ func (manager *Manager) Metrics() []metrics.Family {
 		{Name: "lipstick_http_responses_total", Help: "HTTP responses to visitors, by status class.", Type: metrics.Counter, Samples: responses},
 		{Name: "lipstick_backend_timeouts_total", Help: "Visitor requests answered 504 because the backend stayed silent.", Type: metrics.Counter, Samples: []metrics.Sample{{Value: float64(backendTimeouts.Load())}}},
 		{Name: "lipstick_visitor_idle_closes_total", Help: "Visitor connections closed because they were idle with no request waiting.", Type: metrics.Counter, Samples: []metrics.Sample{{Value: float64(visitorIdleCloses.Load())}}},
+		{Name: "lipstick_tls_certificate_expiry_timestamp_seconds", Help: "When the server certificate stops being valid, Unix seconds. 0 when unknown.", Type: metrics.Gauge, Samples: []metrics.Sample{{Value: float64(certNotAfter.Load())}}},
 		{Name: "lipstick_tunnels_opened_total", Help: "Tunnel connections accepted from clients.", Type: metrics.Counter, Samples: []metrics.Sample{{Value: float64(tunnelsOpened.Load())}}},
 		{Name: "lipstick_connection_latency_seconds", Help: "Time from a visitor's request to the first byte of the reply, per domain.", Type: metrics.Histogram, Samples: connectionLatency.Samples()},
 		{Name: "lipstick_tunnel_latency_seconds", Help: "Round trip of each tunnel session, per domain, measured with a ping every few seconds.", Type: metrics.Histogram, Samples: tunnelLatency.Samples()},

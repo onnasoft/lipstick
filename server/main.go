@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -43,9 +44,10 @@ func main() {
 	logger.Default.SetDebug(conf.Debug)
 	db.SetDebug(conf.Debug)
 	if conf.Debug {
+		// pprof answers in plain HTTP and shows the process memory, so it is bound to loopback only.
 		go func() {
-			log.Println("Iniciando servidor pprof en :6060")
-			log.Println(http.ListenAndServe(":6060", nil))
+			log.Println("Iniciando servidor pprof en 127.0.0.1:6060 (solo loopback, HTTP sin TLS)")
+			log.Println(http.ListenAndServe("127.0.0.1:6060", nil))
 		}()
 	}
 
@@ -84,6 +86,9 @@ func main() {
 		prepareTLS = conf.TLS.PrepareExisting
 	}
 	tlsConfig, err := prepareTLS()
+	if err == nil {
+		watchCertificateExpiry(tlsConfig)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error de TLS:", err)
 		os.Exit(1)
@@ -226,4 +231,30 @@ func main() {
 	draining.Store(true)
 	fmt.Println("Desconectando...")
 	manager.Close()
+}
+
+// watchCertificateExpiry exports the certificate's expiry and warns in the log while it is near,
+// and after it has passed. The certificate is not reloaded: a renewal needs a restart.
+func watchCertificateExpiry(tlsConfig *tls.Config) {
+	notAfter, err := config.CertificateNotAfter(tlsConfig)
+	if err != nil {
+		logger.Default.Error("cannot read the certificate expiry:", err)
+		return
+	}
+	manager.SetCertificateExpiry(notAfter)
+	check := func() {
+		left := time.Until(notAfter)
+		switch {
+		case left <= 0:
+			logger.Default.Error("the TLS certificate expired at", notAfter.Format(time.RFC3339), "- clients cannot verify this server until it is replaced and restarted")
+		case left < config.ExpiryWarningWindow:
+			logger.Default.Warning("the TLS certificate expires at", notAfter.Format(time.RFC3339), "- renew it and restart the server")
+		}
+	}
+	check()
+	go func() {
+		for range time.Tick(12 * time.Hour) {
+			check()
+		}
+	}()
 }

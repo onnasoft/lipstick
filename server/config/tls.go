@@ -153,3 +153,18 @@ func generateSelfSigned(certPath, keyPath string) error {
 	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
 	return os.WriteFile(keyPath, keyPEM, 0o600)
 }
+
+// CertificateNotAfter returns when the server's certificate stops being valid.
+func CertificateNotAfter(tc *tls.Config) (time.Time, error) {
+	if tc == nil || len(tc.Certificates) == 0 || len(tc.Certificates[0].Certificate) == 0 {
+		return time.Time{}, errors.New("no certificate loaded")
+	}
+	leaf, err := x509.ParseCertificate(tc.Certificates[0].Certificate[0])
+	if err != nil {
+		return time.Time{}, err
+	}
+	return leaf.NotAfter, nil
+}
+
+// ExpiryWarningWindow is how long before expiry the server starts to warn in its log.
+const ExpiryWarningWindow = 30 * 24 * time.Hour

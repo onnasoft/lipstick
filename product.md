@@ -350,7 +350,7 @@ Less urgent: idle session timeout and a "sign out everywhere" action; permission
 - [x] Implement bandwidth limits.
 - [x] Implement credential revocation.
 - [x] Implement credential rotation.
-- [ ] Review TLS configuration.
+- [x] Review TLS configuration. (done in `docs/tls-review.md`. Checked live on 5050, 5051 and 5052: TLS 1.0 and 1.1 refused, 1.2 and 1.3 accepted; the client always verifies the server; relay names are checked; the key file is 0600. Fixed: no warning before the certificate expires (now the metric `lipstick_tls_certificate_expiry_timestamp_seconds`, a log warning within 30 days, and an error once expired); pprof in debug mode was plain HTTP on every interface (now loopback only). Open, low: no reload of the certificate (a restart is needed, documented); the self-signed fallback names only localhost; the DTLS configuration was read but not probed.)
 - [x] Review secret storage.
 - [ ] Review public exposure risks.
 - [ ] Document security limitations.
