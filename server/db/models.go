@@ -124,6 +124,14 @@ type NodeClient struct {
 	UpdatedAt   time.Time `gorm:"not null;index"`
 }
 
+// VisitorNonce is a signed visitor request that was accepted, kept until its window closes, so the
+// same request cannot be accepted twice by any server of a cluster. Key is a hash of the request's
+// identity.
+type VisitorNonce struct {
+	Key       string    `gorm:"primary_key;size:64"`
+	ExpiresAt time.Time `gorm:"not null;index"`
+}
+
 // NodeStatus is the state one server reports for one domain, every few seconds. The
 // rows of all servers in a cluster together give the state of the cluster, so any
 // server's admin API answers the same. A row older than the freshness window belongs

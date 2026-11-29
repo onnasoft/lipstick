@@ -35,6 +35,7 @@ var migrations = []migration{
 	{5, "wrong-password counts are kept in the database, shared by every server", loginFailuresTable},
 	{6, "tunnel clients are published by every server, for the cluster view", nodeClientsTable},
 	{7, "one traffic row per domain and day, shared by every server", dailyConsumptionUnique},
+	{8, "accepted signed visitor requests are kept in the database, shared by every server", visitorNoncesTable},
 }
 
 // backupFunc takes a copy of the database before schema changes are applied to a database that
@@ -271,4 +272,9 @@ func dailyConsumptionUnique(tx *gorm.DB) error {
 		first[k] = i
 	}
 	return tx.Migrator().CreateIndex(&DailyConsumption{}, "idx_daily_domain_date")
+}
+
+// visitorNoncesTable creates the table of accepted signed visitor requests. Idempotent.
+func visitorNoncesTable(tx *gorm.DB) error {
+	return tx.AutoMigrate(&VisitorNonce{})
 }

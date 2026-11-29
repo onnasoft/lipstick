@@ -383,7 +383,7 @@ func (manager *Manager) checkSignedRequest(domain, peer string, req *http.Reques
 	if !helper.VerifyVisitor(secret, sig, req.Method, req.URL.RequestURI(), host) {
 		return fail()
 	}
-	if !manager.visitorNonces.take(domain+"|"+sig.User+"|"+sig.Nonce, time.Unix(ts, 0).Add(helper.VisitorSigWindow)) {
+	if !manager.takeSignedNonce(domain+"|"+sig.User+"|"+sig.Nonce, time.Unix(ts, 0).Add(helper.VisitorSigWindow)) {
 		return fail()
 	}
 	manager.failures.reset(key)

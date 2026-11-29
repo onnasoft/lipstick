@@ -90,6 +90,7 @@ type Manager struct {
 	cluster        *cluster         // nil on a single server
 	presenceBus    PresenceBus      // the bus the cluster announces on; nil on a single server
 	failures       failureLimiter   // failed visitor logins, see guard.go
+	sharedNonces   *dbNonceStore    // signed visitor requests in the database, see SetSharedNonceStore; nil = in process
 	visitorNonces  signedNonceCache // nonces of signed visitor requests, see guard.go
 }
 

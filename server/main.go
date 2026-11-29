@@ -176,6 +176,7 @@ func main() {
 	limitSettings := limits.Settings(conf.Limits)
 	manager.ConfigureLimits(limitSettings)
 	manager.SetQuotaStore(conn)
+	manager.SetSharedNonceStore(conn)
 	admin.SetRateLimit(limits.AdminLimiter(limitSettings, nil))
 	checks := map[string]func() error{
 		"database": func() error {
