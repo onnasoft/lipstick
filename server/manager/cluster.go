@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -78,20 +79,36 @@ func (c *cluster) observe(m presenceMsg, now time.Time) {
 // peerFor returns the other server that most recently reported sessions for
 // domain. Entries not renewed within presenceTTL are dropped.
 func (c *cluster) peerFor(domain string, now time.Time) (string, bool) {
+	peers := c.peersFor(domain, now)
+	if len(peers) == 0 {
+		return "", false
+	}
+	return peers[0], true
+}
+
+// peersFor returns every server that recently reported a session for domain, freshest first. A
+// visit tries them in this order, so a server that cannot take it does not stop the others.
+func (c *cluster) peersFor(domain string, now time.Time) []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	var best string
-	var bestSeen time.Time
+	type seenPeer struct {
+		server string
+		seen   time.Time
+	}
+	var fresh []seenPeer
 	for server, seen := range c.peers[domain] {
 		if now.Sub(seen) > presenceTTL {
 			delete(c.peers[domain], server)
 			continue
 		}
-		if best == "" || seen.After(bestSeen) {
-			best, bestSeen = server, seen
-		}
+		fresh = append(fresh, seenPeer{server, seen})
 	}
-	return best, best != ""
+	sort.Slice(fresh, func(i, j int) bool { return fresh[i].seen.After(fresh[j].seen) })
+	out := make([]string, 0, len(fresh))
+	for _, p := range fresh {
+		out = append(out, p.server)
+	}
+	return out
 }
 
 // PresenceBus carries presence messages between the servers of a cluster. NATS
@@ -233,8 +250,8 @@ func (manager *Manager) relayVisitor(domain string, visitor *helper.RemoteConn, 
 		rejectVisitor(visitor)
 		return
 	}
-	peer, ok := c.peerFor(domain, time.Now())
-	if !ok {
+	peers := c.peersFor(domain, time.Now())
+	if len(peers) == 0 {
 		logger.Default.Error("No server of the cluster has a tunnel for domain:", domain)
 		rejectVisitor(visitor)
 		return
@@ -247,18 +264,30 @@ func (manager *Manager) relayVisitor(domain string, visitor *helper.RemoteConn, 
 		}
 		return record.ApiKey, nil
 	}
+	// Failover: the freshest holder first; if it cannot take the visit, the next one. The visitor
+	// has received nothing until a holder accepts it, so the next attempt is safe.
+	for _, peer := range peers {
+		if manager.relayThrough(c, peer, domain, apiKey, visitor, port) {
+			return
+		}
+		logger.Default.Error("Relay to", peer, "for domain", domain, "failed; trying the next server of the cluster")
+	}
+	rejectVisitor(visitor)
+}
+
+// relayThrough hands the visitor to peer and carries its traffic. It returns false, with the visitor
+// untouched, when the peer cannot take it: no session, or a broken connection. Once the visitor is
+// handed over it returns true, and the visit is over when this returns.
+func (manager *Manager) relayThrough(c *cluster, peer, domain string, apiKey func() (string, error), visitor *helper.RemoteConn, port int) bool {
 	rs, err := c.relayFor(peer, domain, apiKey)
 	if err != nil {
 		logger.Default.Error("Cannot relay to peer", peer, "for domain", domain, ":", err)
-		rejectVisitor(visitor)
-		return
+		return false
 	}
-
 	stream, err := rs.session.OpenStream()
 	if err != nil {
 		c.dropRelay(peer, domain, rs)
-		rejectVisitor(visitor)
-		return
+		return false
 	}
 	stream.SetWriteDeadline(time.Now().Add(relayTimeout))
 	_, err = stream.Write([]byte("LIPSTICK-RELAY " + strconv.Itoa(port) + "\n"))
@@ -266,10 +295,10 @@ func (manager *Manager) relayVisitor(domain string, visitor *helper.RemoteConn, 
 	if err != nil {
 		stream.Close()
 		c.dropRelay(peer, domain, rs)
-		rejectVisitor(visitor)
-		return
+		return false
 	}
 	relayBothWays(visitor, helper.NewStreamConn(stream, rs.carrier))
+	return true
 }
 
 // relayFor returns the session to peer for domain, opening it if there is none.
