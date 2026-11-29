@@ -3,7 +3,6 @@ package db
 import (
 	"context"
 	"log"
-	"os"
 	"time"
 
 	"github.com/OnnaSoft/lipstick/server/config"
@@ -35,7 +34,7 @@ func NewRedisConnection() (*redis.Client, error) {
 		return nil, err
 	}
 
-	if os.Getenv("DEBUG") == "true" {
+	if debugMode {
 		log.Println("Redis connected with DEBUG mode enabled")
 	}
 

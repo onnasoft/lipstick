@@ -2,31 +2,21 @@ package db
 
 import (
 	"fmt"
-	"os"
-	"strconv"
 	"testing"
 
 	"github.com/OnnaSoft/lipstick/server/config"
+	"github.com/OnnaSoft/lipstick/server/testservices"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 )
 
-// pgTestConfig reads a PostgreSQL server for the integration test from the environment. The test
-// is skipped when LIPSTICK_TEST_PG_HOST is not set. It works in a schema of its own, which it
-// creates and drops, so the database it runs in keeps its tables.
+// pgTestConfig is the PostgreSQL named in testservices/services.yml. The test is skipped when
+// there is none. It works in a schema of its own, which it creates and drops, so the database it
+// runs in keeps its tables.
 func pgTestConfig(t *testing.T) config.DatabaseConfig {
 	t.Helper()
-	host := os.Getenv("LIPSTICK_TEST_PG_HOST")
-	if host == "" {
-		t.Skip("LIPSTICK_TEST_PG_HOST not set")
-	}
-	port, _ := strconv.Atoi(os.Getenv("LIPSTICK_TEST_PG_PORT"))
-	return config.DatabaseConfig{
-		Host: host, Port: port,
-		User: os.Getenv("LIPSTICK_TEST_PG_USER"), Password: os.Getenv("LIPSTICK_TEST_PG_PASSWORD"),
-		Database: os.Getenv("LIPSTICK_TEST_PG_DATABASE"), SSLMode: os.Getenv("LIPSTICK_TEST_PG_SSLMODE"),
-	}
+	return testservices.PostgresConfig(t)
 }
 
 // openSchema opens the database with a schema of its own in the search path, creating it first.

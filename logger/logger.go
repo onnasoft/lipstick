@@ -41,11 +41,13 @@ const (
 
 func init() {
 	Default = &Logger{
-		debug:  os.Getenv("DEBUG") == "true",
 		format: FormatText,
 		out:    os.Stdout,
 	}
 }
+
+// SetDebug turns debug messages on or off. It is set once at startup from the configuration.
+func (l *Logger) SetDebug(on bool) { l.debug = on }
 
 // SetFormat chooses "text" or "json". An empty name means text.
 func (l *Logger) SetFormat(name string) error {

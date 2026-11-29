@@ -64,6 +64,9 @@ nats:
 logging:
   format: text
 
+# Debug logging, a larger database pool and the pprof endpoint on :6060. Off in production.
+debug: false
+
 limits:
   visitor_ip_rate: 50           # conexiones nuevas por segundo desde una IP
   visitor_ip_burst: 100         # ráfaga permitida por IP

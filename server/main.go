@@ -27,13 +27,6 @@ import (
 )
 
 func main() {
-	if os.Getenv("DEBUG") == "true" {
-		go func() {
-			log.Println("Iniciando servidor pprof en :6060")
-			log.Println(http.ListenAndServe(":6060", nil))
-		}()
-	}
-
 	conf, err := config.GetConfig()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error de configuración:")
@@ -44,6 +37,16 @@ func main() {
 	if err := logger.Default.SetFormat(conf.Logging.Format); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+
+	// Debug mode comes from the configuration (debug: true), before anything opens a connection.
+	logger.Default.SetDebug(conf.Debug)
+	db.SetDebug(conf.Debug)
+	if conf.Debug {
+		go func() {
+			log.Println("Iniciando servidor pprof en :6060")
+			log.Println(http.ListenAndServe(":6060", nil))
+		}()
 	}
 
 	if conf.AdminSecretKey != "" {

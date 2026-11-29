@@ -1,0 +1,26 @@
+# Copy this file to services.yml (same folder) and fill it in. services.yml is not committed.
+#
+# Each section is optional: a test that needs a missing server is skipped.
+#
+# Example with Docker, after:
+#   docker run -d --name lip-pg-test -e POSTGRES_USER=lipstick -e POSTGRES_PASSWORD=change-me \
+#     -e POSTGRES_DB=lipstick -p 55432:5432 postgres:16
+#   docker run -d --name lip-nats-test -p 54222:4222 nats:latest
+#   docker run -d --name lip-nats-auth -p 54223:4222 nats:latest --auth change-me-token
+
+postgres:
+  host: 127.0.0.1
+  port: 55432
+  user: lipstick
+  password: change-me
+  database: lipstick
+  sslmode: disable
+  # Container the outage tests stop and start (docker stop/start). Empty skips them.
+  container: lip-pg-test
+
+nats:
+  url: nats://127.0.0.1:54222
+  container: lip-nats-test
+  # A NATS started with --auth. Empty skips the authentication test.
+  auth_url: nats://127.0.0.1:54223
+  token: change-me-token

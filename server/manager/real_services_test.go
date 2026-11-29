@@ -2,43 +2,28 @@ package manager
 
 import (
 	"fmt"
-	"os"
 	"os/exec"
 	"reflect"
-	"strconv"
 	"testing"
 	"time"
 
 	"github.com/OnnaSoft/lipstick/server/config"
 	"github.com/OnnaSoft/lipstick/server/db"
 	"github.com/OnnaSoft/lipstick/server/subscriptions"
+	"github.com/OnnaSoft/lipstick/server/testservices"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 )
 
-// The tests in this file run against a real PostgreSQL and a real NATS server. They are skipped
-// unless the environment names them:
-//
-//	LIPSTICK_TEST_PG_HOST, LIPSTICK_TEST_PG_PORT, LIPSTICK_TEST_PG_USER,
-//	LIPSTICK_TEST_PG_PASSWORD, LIPSTICK_TEST_PG_DATABASE, LIPSTICK_TEST_PG_SSLMODE
-//	LIPSTICK_TEST_NATS_URL, for example nats://localhost:4222
-//
+// The tests in this file run against a real PostgreSQL and a real NATS server, named in
+// testservices/services.yml. They are skipped when a server they need is not configured there.
 // PostgreSQL tests work in a schema of their own, created and dropped by the test, so the database
 // keeps its tables. NATS tests use topics of their own.
 
-func pgConfigFromEnv(t *testing.T) config.DatabaseConfig {
+func pgConfig(t *testing.T) config.DatabaseConfig {
 	t.Helper()
-	host := os.Getenv("LIPSTICK_TEST_PG_HOST")
-	if host == "" {
-		t.Skip("LIPSTICK_TEST_PG_HOST not set")
-	}
-	port, _ := strconv.Atoi(os.Getenv("LIPSTICK_TEST_PG_PORT"))
-	return config.DatabaseConfig{
-		Host: host, Port: port,
-		User: os.Getenv("LIPSTICK_TEST_PG_USER"), Password: os.Getenv("LIPSTICK_TEST_PG_PASSWORD"),
-		Database: os.Getenv("LIPSTICK_TEST_PG_DATABASE"), SSLMode: os.Getenv("LIPSTICK_TEST_PG_SSLMODE"),
-	}
+	return testservices.PostgresConfig(t)
 }
 
 // pgDSN builds the connection string, with an optional schema in the search path.
@@ -82,13 +67,10 @@ func pgSchema(t *testing.T, conf config.DatabaseConfig) (string, *gorm.DB) {
 	return name, conn
 }
 
-// natsBusFromEnv connects to the NATS server named in the environment.
-func natsBusFromEnv(t *testing.T) natsBus {
+// natsBusFor connects to the NATS server named in testservices/services.yml.
+func natsBusFor(t *testing.T) natsBus {
 	t.Helper()
-	url := os.Getenv("LIPSTICK_TEST_NATS_URL")
-	if url == "" {
-		t.Skip("LIPSTICK_TEST_NATS_URL not set")
-	}
+	url := testservices.NatsServer(t).URL
 	mgr, err := subscriptions.NewSubscriptionManager(config.NatsConfig{URL: url})
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +83,7 @@ func natsBusFromEnv(t *testing.T) natsBus {
 
 // The cluster state is the same from any server, as on SQLite, when the servers share PostgreSQL.
 func TestPostgresClusterStateFromAnyServer(t *testing.T) {
-	conf := pgConfigFromEnv(t)
+	conf := pgConfig(t)
 	schema, nodeA := pgSchema(t, conf)
 	nodeB := pgOpen(t, conf, schema)
 	adminOnB := pgOpen(t, conf, schema)
@@ -143,7 +125,7 @@ func TestPostgresClusterStateFromAnyServer(t *testing.T) {
 
 // A server that stops reporting drops out of the totals on PostgreSQL too.
 func TestPostgresSilentServerDropsOut(t *testing.T) {
-	conf := pgConfigFromEnv(t)
+	conf := pgConfig(t)
 	_, conn := pgSchema(t, conf)
 	then := time.Now().Add(-NodeStatusFreshness - time.Second)
 	if err := PublishNodeStatus(conn, "gone/:5051", []DomainStats{{Domain: "x.example.com", Status: "active", Clients: 3}}, then); err != nil {
@@ -161,7 +143,7 @@ func TestPostgresSilentServerDropsOut(t *testing.T) {
 // The request history is in PostgreSQL, so a server that restarts reads back what the earlier
 // one recorded, newest first, with the filters working.
 func TestPostgresRequestHistorySurvivesRestart(t *testing.T) {
-	conf := pgConfigFromEnv(t)
+	conf := pgConfig(t)
 	schema, writer := pgSchema(t, conf)
 	base := time.Now().Add(-time.Minute)
 	if err := NewGormRequestStore(writer).SaveBatch([]RequestRecord{
@@ -191,7 +173,7 @@ func TestPostgresRequestHistorySurvivesRestart(t *testing.T) {
 // PostgreSQL that is down is an error to the caller, not a silent loss: the request history
 // reports it, and writing fails rather than pretending the records were kept.
 func TestPostgresDownIsAnErrorNotASilentLoss(t *testing.T) {
-	conf := pgConfigFromEnv(t)
+	conf := pgConfig(t)
 	schema, _ := pgSchema(t, conf)
 	conn := pgOpen(t, conf, schema)
 	sqlDB, err := conn.DB()
@@ -214,7 +196,7 @@ func TestPostgresDownIsAnErrorNotASilentLoss(t *testing.T) {
 
 // A message published on the presence bus reaches its subscriber through the real NATS server.
 func TestNATSPresenceRoundTrip(t *testing.T) {
-	bus := natsBusFromEnv(t)
+	bus := natsBusFor(t)
 	topic := fmt.Sprintf("lipstick.test.%d", time.Now().UnixNano())
 	got := make(chan []byte, 1)
 	if err := bus.SubscribeBroadcast(topic, func(data []byte) { got <- data }); err != nil {
@@ -235,13 +217,13 @@ func TestNATSPresenceRoundTrip(t *testing.T) {
 
 // NATS goes down and comes back, as in a restart of the server that holds it. The bus reports it
 // is not connected while it is down, and then the same subscription receives again without any
-// new subscribe. It needs the NATS server to run in a container named by LIPSTICK_TEST_NATS_CONTAINER.
+// new subscribe. It needs the NATS container named in services.yml (nats.container).
 func TestNATSDownAndBackRecovers(t *testing.T) {
-	container := os.Getenv("LIPSTICK_TEST_NATS_CONTAINER")
+	container := testservices.NatsServer(t).Container
 	if container == "" {
-		t.Skip("LIPSTICK_TEST_NATS_CONTAINER not set")
+		t.Skip("no nats container in services.yml")
 	}
-	bus := natsBusFromEnv(t)
+	bus := natsBusFor(t)
 	topic := fmt.Sprintf("lipstick.test.recover.%d", time.Now().UnixNano())
 	got := make(chan []byte, 8)
 	if err := bus.SubscribeBroadcast(topic, func(data []byte) { got <- data }); err != nil {
@@ -315,10 +297,7 @@ func TestNATSUnreachableIsAnError(t *testing.T) {
 
 // After the bus is closed, publishing is an error and the bus reports it is not connected.
 func TestNATSClosedBusRefusesPublish(t *testing.T) {
-	url := os.Getenv("LIPSTICK_TEST_NATS_URL")
-	if url == "" {
-		t.Skip("LIPSTICK_TEST_NATS_URL not set")
-	}
+	url := testservices.NatsServer(t).URL
 	mgr, err := subscriptions.NewSubscriptionManager(config.NatsConfig{URL: url})
 	if err != nil {
 		t.Fatal(err)
@@ -338,8 +317,8 @@ func TestNATSClosedBusRefusesPublish(t *testing.T) {
 // A visitor reaches the service through the second server, which learns of the first one over NATS
 // and stores the state in PostgreSQL. When the first server stops, the second stops routing to it.
 func TestRealClusterOnPostgresAndNATS(t *testing.T) {
-	conf := pgConfigFromEnv(t)
-	bus := natsBusFromEnv(t)
+	conf := pgConfig(t)
+	bus := natsBusFor(t)
 	saved := presenceEvery
 	presenceEvery = 100 * time.Millisecond
 	defer func() { presenceEvery = saved }()
@@ -391,13 +370,13 @@ func TestRealClusterOnPostgresAndNATS(t *testing.T) {
 
 // PostgreSQL goes down and comes back, as in a restart of the database. While it is down the
 // history answers with an error, and once it is back the same server reads and writes again
-// without being restarted. It needs PostgreSQL in a container named by LIPSTICK_TEST_PG_CONTAINER.
+// without being restarted. It needs the PostgreSQL container named in services.yml (postgres.container).
 func TestPostgresDownAndBackRecovers(t *testing.T) {
-	container := os.Getenv("LIPSTICK_TEST_PG_CONTAINER")
+	container := testservices.PostgresServer(t).Container
 	if container == "" {
-		t.Skip("LIPSTICK_TEST_PG_CONTAINER not set")
+		t.Skip("no postgres container in services.yml")
 	}
-	conf := pgConfigFromEnv(t)
+	conf := pgConfig(t)
 	_, conn := pgSchema(t, conf)
 	store := NewGormRequestStore(conn)
 	m := &Manager{persist: &persister{store: store}}
@@ -432,4 +411,65 @@ func TestPostgresDownAndBackRecovers(t *testing.T) {
 	if err := store.SaveBatch([]RequestRecord{{Time: time.Now(), Domain: "x", Method: "GET", Path: "/after", Status: 200}}); err != nil {
 		t.Fatalf("write after the restart: %v", err)
 	}
+}
+
+// A server that crashes gives no notice. Its presence stops, and the other server keeps routing to
+// it until the presence expires, then stops. The test checks both edges: still routed inside the
+// window, not routed after it. The crashing server has its own NATS connection, which is closed
+// without any announcement.
+func TestRealClusterCrashExpiresPresence(t *testing.T) {
+	conf := pgConfig(t)
+	url := testservices.NatsServer(t).URL
+	saved := presenceEvery
+	presenceEvery = 100 * time.Millisecond
+	defer func() { presenceEvery = saved }()
+
+	_, database := pgSchema(t, conf)
+	crashing, err := subscriptions.NewSubscriptionManager(config.NatsConfig{URL: url})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := startStack(t, stackOptions{db: database, bus: natsBus{mgr: crashing}})
+	defer a.close()
+	b := startStack(t, stackOptions{db: database, bus: natsBusFor(t)})
+	defer b.close()
+
+	a.runClient(clientConfig{ProxyPass: localHTTP(t)})
+	waitFor(t, "b to learn of a", func() bool {
+		_, ok := b.manager.cluster.peerFor(testDomain, time.Now())
+		return ok
+	})
+	c := b.visitorClient(t, b.caFile)
+	if resp, body := getBody(t, c, "/hello"); resp.StatusCode != 200 || body != "hello from the local service" {
+		t.Fatalf("before the crash: %d %q", resp.StatusCode, body)
+	}
+
+	// The crash: no announcement, presence simply stops.
+	crashedAt := time.Now()
+	crashing.Close()
+
+	// Inside the window the peer is still listed (presence was seen moments ago).
+	time.Sleep(presenceTTL / 2)
+	if _, ok := b.manager.cluster.peerFor(testDomain, time.Now()); !ok {
+		t.Fatalf("peer dropped after %v, before the presence TTL %v", time.Since(crashedAt), presenceTTL)
+	}
+
+	// After the window it is gone.
+	deadline := crashedAt.Add(presenceTTL + 5*time.Second)
+	for time.Now().Before(deadline) {
+		if _, ok := b.manager.cluster.peerFor(testDomain, time.Now()); !ok {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	dropped := time.Since(crashedAt)
+	if _, ok := b.manager.cluster.peerFor(testDomain, time.Now()); ok {
+		t.Fatalf("peer still listed %v after the crash, the TTL is %v", dropped, presenceTTL)
+	}
+	// The TTL runs from the last presence message the peer received, which can be up to one
+	// presenceEvery before the crash, so the earliest legitimate drop is TTL minus that interval.
+	if dropped < presenceTTL-presenceEvery {
+		t.Fatalf("peer dropped after %v, earlier than the TTL %v allows", dropped, presenceTTL)
+	}
+	t.Logf("crashed server dropped out after %v (TTL %v)", dropped.Round(100*time.Millisecond), presenceTTL)
 }

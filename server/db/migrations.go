@@ -186,7 +186,9 @@ func pgBackup(conf config.DatabaseConfig, dir string, fromVersion int) (string, 
 		port = 5432
 	}
 	cmd := exec.Command("pg_dump", "-Fc", "-h", conf.Host, "-p", strconv.Itoa(port), "-U", conf.User, "-f", path, conf.Database)
-	cmd.Env = append(os.Environ(), "PGPASSWORD="+conf.Password, "PGSSLMODE="+conf.SSLMode)
+	// pg_dump takes its password only from its environment (or a password file), so the
+	// child process gets exactly these two settings and no inherited environment.
+	cmd.Env = []string{"PGPASSWORD=" + conf.Password, "PGSSLMODE=" + conf.SSLMode}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("pg_dump: %v: %s", err, out)
 	}

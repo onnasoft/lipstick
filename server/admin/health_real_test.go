@@ -1,31 +1,19 @@
 package admin
 
 import (
-	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"strconv"
 	"strings"
 	"testing"
 
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
-	gormlogger "gorm.io/gorm/logger"
+	"github.com/OnnaSoft/lipstick/server/db"
+	"github.com/OnnaSoft/lipstick/server/testservices"
 )
 
 // The health check on a real PostgreSQL: up while it answers, and 503 naming the database when it
-// does not. Skipped unless LIPSTICK_TEST_PG_HOST is set (see manager/real_services_test.go).
+// does not. The server is the one in testservices/services.yml; the test is skipped without it.
 func TestHealthOnRealPostgres(t *testing.T) {
-	host := os.Getenv("LIPSTICK_TEST_PG_HOST")
-	if host == "" {
-		t.Skip("LIPSTICK_TEST_PG_HOST not set")
-	}
-	port, _ := strconv.Atoi(os.Getenv("LIPSTICK_TEST_PG_PORT"))
-	dsn := fmt.Sprintf("host=%s port=%d user=%s dbname=%s sslmode=%s password=%s",
-		host, port, os.Getenv("LIPSTICK_TEST_PG_USER"), os.Getenv("LIPSTICK_TEST_PG_DATABASE"),
-		os.Getenv("LIPSTICK_TEST_PG_SSLMODE"), os.Getenv("LIPSTICK_TEST_PG_PASSWORD"))
-	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: gormlogger.Discard})
+	conn, err := db.NewConnection(testservices.PostgresConfig(t))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,6 @@ package db
 import (
 	"fmt"
 	"log"
-	"os"
 	"sync"
 
 	"github.com/OnnaSoft/lipstick/server/config"
@@ -17,6 +16,12 @@ var (
 )
 
 // databaseDSN builds the connection string. Every field matters: the port in particular.
+// debugMode is set from the configuration (debug: true) before any connection is opened.
+var debugMode bool
+
+// SetDebug sets whether connections are opened in debug mode.
+func SetDebug(on bool) { debugMode = on }
+
 func databaseDSN(conf config.DatabaseConfig) string {
 	return fmt.Sprintf(
 		"host=%s port=%d user=%s dbname=%s sslmode=%s password=%s",
@@ -32,7 +37,7 @@ func NewConnection(conf config.DatabaseConfig) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
 	}
 
-	if os.Getenv("DEBUG") == "true" {
+	if debugMode {
 		db, _ := connection.DB()
 		db.SetMaxOpenConns(10)
 		db.SetMaxIdleConns(5)

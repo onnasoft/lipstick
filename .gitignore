@@ -17,3 +17,6 @@ graphify-out
 secret.key
 # Copies of the database taken before migrations: they hold the data, never commit them
 server/backups/
+
+# Local test servers (may hold passwords)
+server/testservices/services.yml

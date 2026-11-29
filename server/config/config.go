@@ -83,15 +83,17 @@ type AppConfig struct {
 	// AdminSecretKey is no longer used: admin accounts are created from the console
 	// (lipstick-server admin create). It is still accepted so existing files load; the
 	// server warns about it.
-	AdminSecretKey string         `yaml:"admin_secret_key"`
-	Proxy          ProxyConfig    `yaml:"proxy"`
-	Manager        ManagerConfig  `yaml:"manager"`
-	Admin          AdminConfig    `yaml:"admin"`
-	TLS            TLSConfig      `yaml:"tls"`
-	Database       DatabaseConfig `yaml:"database"`
-	Redis          RedisConfig    `yaml:"redis"`
-	Secrets        SecretsConfig  `yaml:"secrets"`
-	Nats           NatsConfig     `yaml:"nats"`
+	AdminSecretKey string `yaml:"admin_secret_key"`
+	// Debug turns on debug logging, a larger database pool and the pprof endpoint on :6060.
+	Debug    bool           `yaml:"debug"`
+	Proxy    ProxyConfig    `yaml:"proxy"`
+	Manager  ManagerConfig  `yaml:"manager"`
+	Admin    AdminConfig    `yaml:"admin"`
+	TLS      TLSConfig      `yaml:"tls"`
+	Database DatabaseConfig `yaml:"database"`
+	Redis    RedisConfig    `yaml:"redis"`
+	Secrets  SecretsConfig  `yaml:"secrets"`
+	Nats     NatsConfig     `yaml:"nats"`
 	// Limits bound visitors and admin requests. Zero disables a limit; see server/limits.
 	Limits LimitsConfig `yaml:"limits"`
 	// Logging chooses the log format. See logger.
