@@ -143,11 +143,21 @@
   /* layout */
   .app { @apply grid min-h-screen grid-cols-[232px_1fr] max-[860px]:grid-cols-1; }
   .sidebar {
-    @apply sticky top-0 flex h-screen flex-col gap-1 border-r border-line bg-surface px-3 py-4 max-[860px]:static max-[860px]:h-auto max-[860px]:flex-row max-[860px]:flex-wrap max-[860px]:items-center max-[860px]:p-2.5;
+    @apply sticky top-0 flex h-screen flex-col gap-1 border-r border-line bg-surface px-3 py-4 max-[860px]:fixed max-[860px]:inset-y-0 max-[860px]:left-0 max-[860px]:z-40 max-[860px]:h-dvh max-[860px]:w-[264px] max-[860px]:shadow-xl;
   }
-  .sidebar .nav-group, .sidebar-foot { @apply max-[860px]:hidden; }
   .sidebar-foot { @apply mt-auto px-2 pt-2.5 text-xs text-ink-2; }
-  .brand { @apply flex items-center gap-2.5 px-2 pb-4 pt-1 no-underline hover:no-underline max-[860px]:p-0; }
+  .brand { @apply flex items-center gap-2.5 px-2 pb-4 pt-1 no-underline hover:no-underline; }
+  /* Narrow screens: the sidebar is a drawer, opened from the menu button in the top bar. */
+  .nav-toggle {
+    @apply hidden size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-[18px] text-ink hover:bg-surface-2 max-[860px]:inline-flex;
+  }
+  .nav-backdrop { @apply hidden; }
+  @media (max-width: 860px) {
+    /* Set here, not with utilities: utilities are in a later layer and would win over the open state. */
+    .sidebar { translate: -100% 0; transition: translate 0.2s ease; }
+    .app[data-nav="open"] .sidebar { translate: 0 0; }
+    .nav-backdrop:not([hidden]) { @apply fixed inset-0 z-30 block bg-black/40; }
+  }
   .brand-logo { @apply size-7 shrink-0 rounded-lg; }
   .brand-name { @apply text-[15px] font-semibold; }
   .main { @apply flex min-w-0 flex-col; }
@@ -191,7 +201,9 @@
   .toolbar-group { @apply flex flex-wrap items-center gap-2; }
   .pager-buttons { @apply flex items-center gap-1.5; }
   .card-head { @apply mb-3.5 flex items-center justify-between gap-2.5; }
-  .grid-metrics { @apply mb-5 grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5; }
+  .grid-metrics { @apply mb-5 grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5 max-[560px]:grid-cols-[repeat(2,minmax(0,1fr))] max-[560px]:gap-2.5; }
+  .grid-metrics-3 { @apply grid-cols-[repeat(3,minmax(0,1fr))] max-[860px]:grid-cols-[repeat(2,minmax(0,1fr))]; }
+  .metric-value { @apply max-[560px]:text-[22px]; }
   .grid-2 { @apply grid grid-cols-[1.4fr_1fr] gap-4 max-[1000px]:grid-cols-1; }
   .section { @apply mt-6; }
   .section > h2 { @apply mb-3; }
@@ -223,3 +235,34 @@
 }
 
 @source "../web";
+
+/* attention list, utilisation meters, and state views */
+@layer components {
+  .attention { @apply grid gap-2; }
+  .attention-item { @apply flex items-start justify-between gap-3 rounded-lg border px-3 py-2.5 text-[13.5px]; }
+  .attention-item-warn { @apply border-warn/30 bg-warn-soft text-ink; }
+  .attention-item-danger { @apply border-danger/30 bg-danger-soft text-ink; }
+  .attention-item-info { @apply border-line bg-surface-2 text-ink; }
+  .attention-ok { @apply flex items-center gap-2 rounded-lg bg-ok-soft px-3 py-2.5 text-[13.5px] text-ok; }
+
+  .meter { @apply relative h-2 w-full overflow-hidden rounded-full bg-surface-2; }
+  .meter > i { @apply block h-full rounded-full bg-accent; }
+  .meter-warn > i { @apply bg-warn; }
+  .meter-danger > i { @apply bg-danger; }
+
+  .refreshing { @apply opacity-60 transition-opacity; }
+  .section-busy { @apply transition-opacity; }
+  .section-head { @apply mb-2 flex flex-wrap items-center justify-between gap-3; }
+  .section-head h2 { @apply text-[17px] font-semibold text-ink; }
+}
+
+/* Narrow screens: tables scroll sideways, values stay on one line, and the first column (the name) stays in view. */
+@layer components {
+  .table-wrap .td, .table-wrap .th { @apply whitespace-nowrap; }
+  @media (max-width: 860px) {
+    .table-wrap th:first-child, .table-wrap td:first-child {
+      position: sticky; left: 0; z-index: 1; background: var(--c-surface);
+    }
+    .table-wrap th:first-child { background: var(--c-surface-2); }
+  }
+}

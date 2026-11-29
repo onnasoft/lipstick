@@ -169,6 +169,22 @@
     return h("button", { class: "btn", type: "button", text: t("Retry"), on: { click: onRetry } });
   };
 
+  // refresh loads new data for a screen that is already shown. The old content stays on the page
+  // until the new content is ready, so the screen does not blink; the page is marked busy meanwhile.
+  // When the load fails, the old content stays and the user is told.
+  LP.refresh = function (root, loader, build) {
+    root.setAttribute("aria-busy", "true");
+    return loader().then(function (data) {
+      var fresh = build(data);
+      LP.clear(root);
+      root.appendChild(fresh);
+      root.removeAttribute("aria-busy");
+    }, function () {
+      root.removeAttribute("aria-busy");
+      LP.notify("error", t("Could not refresh"), t("The screen still shows the last data it read."));
+    });
+  };
+
   // table builds a table with search and pagination on the client.
   // columns: [{label, render(row) -> node|string, num}]. text(row) feeds the search box.
   LP.table = function (opts) {

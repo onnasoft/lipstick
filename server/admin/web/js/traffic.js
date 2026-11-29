@@ -33,11 +33,91 @@
     ];
   }
 
+  // trafficByDomain reads each domain with its monthly usage and quota. A domain whose usage cannot
+  // be read is listed with no figure, rather than as zero.
+  function trafficByDomain() {
+    return LP.api("GET", "/domains").then(function (res) {
+      if (!res.ok) { throw new Error("domains"); }
+      return Promise.all(res.data.map(function (dom) {
+        return LP.api("GET", "/domains/" + encodeURIComponent(dom.name) + "/quota").then(function (q) {
+          return { dom: dom, quota: q.ok ? q.data : null };
+        });
+      }));
+    });
+  }
+
+  // trafficManagement shows, for every domain, how much of its monthly quota it has used, the
+  // bandwidth it is allowed, and whether it is off. The limits are changed in the domain's settings.
+  function trafficManagement() {
+    var box = h("div", { class: "section mb-6" });
+    var redraw = function () { LP.refresh(box, trafficByDomain, build); };
+    function build(rows) {
+      var fragment = document.createDocumentFragment();
+      var measured = rows.filter(function (r) { return r.quota && r.quota.quotaBytes > 0; });
+      var nearing = measured.filter(function (r) { return r.quota.usedBytes / r.quota.quotaBytes >= 0.8; }).length;
+      var used = rows.reduce(function (s, r) { return s + (r.quota ? r.quota.usedBytes : 0); }, 0);
+      fragment.appendChild(h("div", { class: "section-head" }, [
+        h("h2", { text: t("Traffic by domain") }),
+        h("button", { class: "btn btn-sm", type: "button", text: t("Refresh"), on: { click: redraw } })
+      ]));
+      fragment.appendChild(h("p", { class: "muted mb-3 text-[13px]", text: t("Monthly use against each domain's quota. Change a quota or a bandwidth limit in the domain's settings.") }));
+      fragment.appendChild(h("div", { class: "grid-metrics grid-metrics-3" }, [
+        LP.metricCard(t("Used this month"), LP.fmt.bytes(used), t("all domains")),
+        LP.metricCard(t("Near or over quota"), LP.fmt.num(nearing), t("80 % or more of their quota")),
+        LP.metricCard(t("Without quota"), LP.fmt.num(rows.length - measured.length), t("use the server default"))
+      ]));
+      if (rows.length === 0) {
+        fragment.appendChild(LP.state(t("No domains yet."), t("Create one from the Domains section."), h("a", { class: "btn", href: "#/domains", text: t("Go to Domains") })));
+        return fragment;
+      }
+      var tableRows = rows.slice().sort(function (a, b) {
+        var sa = a.quota && a.quota.quotaBytes > 0 ? a.quota.usedBytes / a.quota.quotaBytes : -1;
+        var sb = b.quota && b.quota.quotaBytes > 0 ? b.quota.usedBytes / b.quota.quotaBytes : -1;
+        return sb - sa;
+      });
+      fragment.appendChild(LP.table({
+        text: function (r) { return r.dom.name; },
+        searchPlaceholder: t("Search domain…"),
+        emptyText: t("No domain matches."),
+        rows: tableRows,
+        columns: [
+          { label: t("Domain"), render: function (r) { return h("a", { href: "#/domains/" + encodeURIComponent(r.dom.name), text: r.dom.name }); } },
+          { label: t("Used this month"), num: true, render: function (r) { return r.quota ? LP.fmt.bytes(r.quota.usedBytes) : h("span", { class: "muted", text: t("unavailable") }); } },
+          { label: t("Quota"), render: function (r) {
+              if (!r.quota) { return "—"; }
+              return r.quota.quotaBytes > 0 ? LP.fmt.bytes(r.quota.quotaBytes) : t("no quota");
+            } },
+          { label: t("Usage"), render: function (r) {
+              if (!r.quota || !(r.quota.quotaBytes > 0)) { return h("span", { class: "muted", text: "—" }); }
+              var share = r.quota.usedBytes / r.quota.quotaBytes;
+              return h("div", { class: "flex items-center gap-2 min-w-[140px]" }, [
+                h("span", { class: "min-w-0 flex-1" }, [LP.meter(share)]),
+                h("span", { class: "tabular-nums text-[12px] text-ink-2", text: Math.round(share * 100) + " %" })
+              ]);
+            } },
+          { label: t("Bandwidth"), render: function (r) {
+              return r.dom.bandwidthBytesPerSecond > 0 ? LP.fmt.bytes(r.dom.bandwidthBytesPerSecond) + "/s" : t("server default");
+            } },
+          { label: t("Status"), render: function (r) {
+              return r.dom.disabled ? LP.badge(t("disabled"), "danger") : LP.badge(t("enabled"), "ok");
+            } },
+          { label: "", render: function (r) {
+              return h("a", { class: "text-[13px]", href: "#/domains/" + encodeURIComponent(r.dom.name), text: t("Settings") });
+            } }
+        ]
+      }));
+      return fragment;
+    }
+    LP.load(box, trafficByDomain, function (rows) { box.appendChild(build(rows)); });
+    return box;
+  }
+
   function render(root) {
     LP.clear(root);
     root.appendChild(h("div", { class: "page-head" }, [
-      h("div", null, [h("h1", { text: t("Traffic and requests") }), h("p", { text: t("Finished HTTP requests. No headers or bodies.") })])
+      h("div", null, [h("h1", { text: t("Traffic and requests") }), h("p", { text: t("Traffic by domain, and the finished HTTP requests. No headers or bodies.") })])
     ]));
+    root.appendChild(trafficManagement());
 
     LP.api("GET", "/domains").then(function (res) {
       var domains = res.ok ? res.data : [];

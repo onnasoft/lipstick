@@ -135,6 +135,28 @@
     window.location.hash = "#/dashboard";
   });
 
+  // ---- navigation drawer (narrow screens) -----------------------------------
+  // Below the breakpoint the sidebar is a drawer. It opens from the menu button, closes with the
+  // backdrop, Escape, or a choice of screen, and gives focus back to the button.
+  var app = document.getElementById("app");
+  var navToggle = document.getElementById("nav-toggle");
+  var backdrop = document.getElementById("nav-backdrop");
+
+  function setNav(open) {
+    app.setAttribute("data-nav", open ? "open" : "closed");
+    navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    backdrop.hidden = !open;
+    if (open) { document.querySelector("#nav a[aria-current], #nav a").focus(); }
+  }
+  navToggle.addEventListener("click", function () { setNav(app.getAttribute("data-nav") !== "open"); });
+  backdrop.addEventListener("click", function () { setNav(false); navToggle.focus(); });
+  document.getElementById("nav").addEventListener("click", function (event) {
+    if (event.target.closest && event.target.closest("a")) { setNav(false); }
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && app.getAttribute("data-nav") === "open") { setNav(false); navToggle.focus(); }
+  });
+
   // The language can change without a reload of the data: the screen is drawn again.
   document.addEventListener("lp:lang", function () {
     buildLanguageItems();
@@ -143,7 +165,17 @@
   });
 
   LP.api("GET", "/account").then(function (res) {
-    if (!res.ok) { window.location.reload(); return; }
+    // An expired session is already handled by LP.api, which reloads to the login form. Any other
+    // failure shows a state with a button: reloading by itself would repeat the same failure forever.
+    if (res.status === 401) { return; }
+    if (!res.ok) {
+      var view = document.getElementById("view");
+      LP.clear(view);
+      view.appendChild(LP.state(t("The server did not answer."), LP.errorText(res, ""), h("button", {
+        class: "btn", type: "button", text: t("Try again"), on: { click: function () { window.location.reload(); } }
+      })));
+      return;
+    }
     paintMe(res.data);
     buildNav(res.data.role);
     buildLanguageItems();

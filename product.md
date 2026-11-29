@@ -352,7 +352,7 @@ Less urgent: idle session timeout and a "sign out everywhere" action; permission
 - [x] Implement credential rotation.
 - [x] Review TLS configuration. (done in `docs/tls-review.md`. Checked live on 5050, 5051 and 5052: TLS 1.0 and 1.1 refused, 1.2 and 1.3 accepted; the client always verifies the server; relay names are checked; the key file is 0600. Fixed: no warning before the certificate expires (now the metric `lipstick_tls_certificate_expiry_timestamp_seconds`, a log warning within 30 days, and an error once expired); pprof in debug mode was plain HTTP on every interface (now loopback only). Open, low: no reload of the certificate (a restart is needed, documented); the self-signed fallback names only localhost; the DTLS configuration was read but not probed.)
 - [x] Review secret storage.
-- [ ] Review public exposure risks.
+- [x] Review public exposure risks. (done in `docs/public-exposure-review.md`. Checked live: the visitor port gives the same reset for an unknown and a known host (offline client), so it does not reveal which hosts exist; the tunnel port reveals nothing beyond the 401; no `Server` header; `/metrics` and the admin API are not reachable from the network; no secret file is versioned. Open, for a decision by the owner: no server-wide cap on open visitor connections (per-IP and per-domain caps exist), and no rate limit on refused tunnel setups. No code changed in this review.)
 - [ ] Document security limitations.
 
 **Deliverable:** Lipstick 0.1.0 Beta — Security Baseline.
@@ -418,19 +418,19 @@ Less urgent: idle session timeout and a "sign out everywhere" action; permission
 
 ### Tasks
 
-- [ ] Dashboard redesign.
+- [x] Dashboard redesign. (the dashboard now starts with "Needs attention": domains at 80 % or more of their monthly quota, quotas used up, an unresponsive client, visitors waiting with no client, a failed component, or a failed health check, each linked to where it is fixed. Below it: six metrics in three columns, components as chips, traffic today by domain, domain status with a quota meter, and recent activity. Each part loads on its own: a part that cannot be read shows its own state and a retry, and the rest of the page stays. Refresh keeps the current content until the new content is ready. Checked with the panel rendered against test data (normal, empty and failing scenarios) in English and Spanish; the live server was restarted with the new assets.)
 - [x] Domain management.
 - [x] Client management.
 - [x] Credential management.
 - [x] Access policy management.
-- [ ] Traffic management.
+- [x] Traffic management. (the "Traffic and requests" screen starts with "Traffic by domain": each domain's use this month against its quota, with a meter that turns amber at 80 % and red at 100 %, its bandwidth limit, and whether it is enabled; sorted by use, searchable, with links to its settings. Changing a quota or bandwidth is still done in the domain's settings, not from this table. Each domain is read with its own request, so a long list means many requests; a single summary endpoint would be the next step.)
 - [x] Connection management.
 - [x] Server health. (the dashboard shows "Server healthy" from `/health`; `/ready` gives the reasons when not ready.)
 - [x] Database health. (`/health` checks the database; the dashboard lists it under "Component status", and `/health` answers 503 naming the failed check. Tested in revision item 72.)
 - [x] Request history. (the "Traffic and requests" page lists finished requests with filters by domain, port, method, status class and date; 7-day record. Tests: `TestRequestsFilterByDomain`, `TestRequestLogFiltersByDomainAndLimit`.)
 - [x] Error history. (the same page filters to 4xx and 5xx and shows the share of errors among the requests shown.)
-- [ ] Responsive design.
-- [ ] Improved UX states.
+- [x] Responsive design. (below 860 px the sidebar becomes a drawer opened from a menu button; it closes on the backdrop, Escape, or a choice of screen, and returns focus to the button. Metrics show two per row on phones. Tables scroll sideways with their first column kept in view, and values stay on one line. Checked at 390 px and 1280 px.)
+- [x] Improved UX states. (loading, error and empty states on the dashboard and the traffic screen, each with the next step; a failed session check now shows a button instead of reloading the page forever, which it used to do; a Refresh that does not blink. Still open from the UX list: dark theme, and copyable configuration and credentials.)
 
 **Deliverable:** Fully operational administrative dashboard.
 
