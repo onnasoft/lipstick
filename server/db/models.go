@@ -103,6 +103,14 @@ type AdminSession struct {
 	LastUsedAt *time.Time
 }
 
+// AdminLoginFailure counts the wrong passwords given for an account name, shared by every server
+// of a cluster. It is keyed by the name as typed, so an unknown name is counted the same way.
+type AdminLoginFailure struct {
+	Username    string `gorm:"primary_key"`
+	Fails       int    `gorm:"not null;default:0"`
+	LockedUntil *time.Time
+}
+
 // NodeStatus is the state one server reports for one domain, every few seconds. The
 // rows of all servers in a cluster together give the state of the cluster, so any
 // server's admin API answers the same. A row older than the freshness window belongs

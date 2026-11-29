@@ -32,6 +32,7 @@ var migrations = []migration{
 	{2, "admin role admin becomes superuser", renameAdminRole},
 	{3, "visitor users lose password_hash", dropVisitorPasswordHash},
 	{4, "admin sessions record when they were last used", sessionLastUse},
+	{5, "wrong-password counts are kept in the database, shared by every server", loginFailuresTable},
 }
 
 // backupFunc takes a copy of the database before schema changes are applied to a database that
@@ -221,4 +222,9 @@ func sessionLastUse(tx *gorm.DB) error {
 		return nil
 	}
 	return tx.Migrator().AddColumn(&AdminSession{}, "LastUsedAt")
+}
+
+// loginFailuresTable creates the table of wrong-password counts. Idempotent.
+func loginFailuresTable(tx *gorm.DB) error {
+	return tx.AutoMigrate(&AdminLoginFailure{})
 }

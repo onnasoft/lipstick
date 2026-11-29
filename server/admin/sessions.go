@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/OnnaSoft/lipstick/logger"
 	"github.com/OnnaSoft/lipstick/server/auth"
 	"github.com/gin-gonic/gin"
 )
@@ -27,11 +28,42 @@ type adminStore interface {
 }
 
 // Five wrong passwords lock an account for 15 minutes. A successful login clears the
-// count.
+// count. The counts are kept by the store when it can (the database, shared by every server of a
+// cluster); otherwise in this process only.
 const (
-	maxLoginFailures = 5
-	loginLockout     = 15 * time.Minute
+	maxLoginFailures = auth.MaxLoginFailures
+	loginLockout     = auth.LoginLockout
 )
+
+// loginGuard counts wrong passwords per account name.
+type loginGuard interface {
+	LoginBlocked(username string) (time.Duration, error)
+	RecordLoginFailure(username string) error
+	ClearLoginFailures(username string) error
+}
+
+// memoryGuard keeps the counts in this process. It is used when the store has no shared counts.
+type memoryGuard struct{ l *loginLimiter }
+
+func (g memoryGuard) LoginBlocked(username string) (time.Duration, error) {
+	return g.l.blocked(username), nil
+}
+func (g memoryGuard) RecordLoginFailure(username string) error {
+	g.l.fail(username)
+	return nil
+}
+func (g memoryGuard) ClearLoginFailures(username string) error {
+	g.l.reset(username)
+	return nil
+}
+
+// guard returns the store's shared counts when the store has them, or the in-process ones.
+func (r *router) guard() loginGuard {
+	if g, ok := r.admin.store.(loginGuard); ok {
+		return g
+	}
+	return memoryGuard{&r.admin.logins}
+}
 
 type loginState struct {
 	fails int
@@ -193,19 +225,28 @@ func (r *router) authorized(c *gin.Context) bool {
 // issueSession checks the credentials, applies the lock, and creates a session.
 // wait is set when the account is locked.
 func (r *router) issueSession(username, password string) (token string, expires time.Time, wait time.Duration, status int, message string) {
-	if wait := r.admin.logins.blocked(username); wait > 0 {
+	g := r.guard()
+	wait, err := g.LoginBlocked(username)
+	if err != nil {
+		return "", time.Time{}, 0, http.StatusServiceUnavailable, "the login could not be checked; try again"
+	}
+	if wait > 0 {
 		return "", time.Time{}, wait, http.StatusTooManyRequests, "too many failed logins; wait before trying again"
 	}
 	userID, err := r.admin.store.Login(username, password)
 	if err != nil {
-		r.admin.logins.fail(username)
+		if rerr := g.RecordLoginFailure(username); rerr != nil {
+			logger.Default.Error("cannot count a failed login:", rerr)
+		}
 		return "", time.Time{}, 0, http.StatusUnauthorized, "invalid username or password"
 	}
 	token, expires, err = r.admin.store.NewSession(userID)
 	if err != nil {
 		return "", time.Time{}, 0, http.StatusInternalServerError, "unable to create a session"
 	}
-	r.admin.logins.reset(username)
+	if rerr := g.ClearLoginFailures(username); rerr != nil {
+		logger.Default.Error("cannot clear the failed logins:", rerr)
+	}
 	return token, expires, 0, http.StatusOK, ""
 }
 
@@ -219,6 +260,7 @@ func (r *router) issueSession(username, password string) (token string, expires 
 // @Failure 400 {object} errorResponse "Body is not JSON with username and password"
 // @Failure 401 {object} errorResponse "Invalid username or password. The message does not say which of the two was wrong"
 // @Failure 429 {object} errorResponse "Too many failed logins; the Retry-After header says how long to wait"
+// @Failure 503 {object} errorResponse "The database could not check the failed logins; try again. Error: 'the login could not be checked; try again'"
 // @Failure 500 {object} errorResponse "The session could not be created"
 // @Failure 503 {object} errorResponse "The change was not made: the audit log is not available"
 // @Router /login [post]
@@ -252,6 +294,7 @@ func (r *router) login(c *gin.Context) {
 // @Failure 401 {object} errorResponse "Invalid username or password"
 // @Failure 403 {object} errorResponse "The X-Lipstick-CSRF header is missing"
 // @Failure 429 {object} errorResponse "Too many failed logins; the Retry-After header says how long to wait"
+// @Failure 503 {object} errorResponse "The database could not check the failed logins; try again. Error: 'the login could not be checked; try again'"
 // @Failure 500 {object} errorResponse "The session could not be created"
 // @Failure 503 {object} errorResponse "The change was not made: the audit log is not available"
 // @Router /web/login [post]
