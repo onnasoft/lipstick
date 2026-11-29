@@ -367,7 +367,7 @@ Less urgent: (done since: the "sign out everywhere" action, My account, "Close a
 - [x] Resolve open concurrency issues.
 - [x] Review client/domain association.
 - [x] Validate HTTP protocol edge cases.
-- [ ] Validate WebSocket stability.
+- [x] Validate WebSocket stability. (a WebSocket through the tunnel, to a local echo service, `TestWebSocketStaysOpenWhileTalking`: it stays open for 12 seconds with a message every second, and every message comes back. The visitor idle limit, `TestWebSocketIdleLimit`: a silent socket is cut after the 2-second limit (checked as an early close, not as the test's own read timeout; with the idle close disabled the test fails), and a socket that sends pings every half second is not cut over 5 seconds. The idle limit is the default 10 minutes in production, so a silent WebSocket longer than the configured `visitor_idle_seconds` is cut: that is the documented trade-off, and a client that keeps a socket open must send pings. Not validated here: a WebSocket that stays silent while the backend replies slowly during the upgrade, and sustained load on many WebSockets; the stress testing listed in the README is separate.)
 - [ ] Validate TCP forwarding.
 - [x] Validate SSE.
 - [x] Validate long-running streams.
