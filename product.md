@@ -58,7 +58,6 @@ The project includes testing or documented validation for scenarios such as:
 - WebSockets.
 - TCP connections.
 - SSH.
-- Redis.
 - Jupyter.
 - Grafana.
 - Emulated devices.

@@ -35,7 +35,6 @@ func TestOverridesApplyAfterFile(t *testing.T) {
 	path := fileWith(t, minimalFile)
 	cfg, err := loadConfigWith(path, testDefaults(), func(c *AppConfig) {
 		c.Admin.Address = "127.0.0.1:6000"
-		c.Redis.Database = 0 // zero is a real value when it was written
 		c.Database.Host = "db.internal"
 	})
 	if err != nil {

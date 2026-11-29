@@ -212,7 +212,6 @@ Probados a través del túnel, con un servidor y un cliente en la misma máquina
 | **S3 (SeaweedFS)** | HTTP | Crear bucket, subir y bajar objetos de 1 KiB, 1 MiB y 5 MiB con el mismo SHA-256, listar y borrar | Probado con SeaweedFS porque la imagen de MinIO no estaba disponible aquí. La API S3 es la misma. |
 | **Prometheus** | HTTP | `/-/ready`, consulta instantánea (`up`) y consulta de rango con 7 puntos | |
 | **Grafana** | HTTP y WebSocket | Health, login, una llamada autenticada a `/api/user`, y conexión a Grafana Live por WebSocket | Requiere `GF_SERVER_ROOT_URL=https://localhost:5050/` (la URL pública). Sin eso, Grafana responde `403 origin not allowed` al WebSocket. |
-| **Redis** | TCP por puerto de intranet | `PING`, valor de 2 MiB con el mismo contenido al volver, y 500 `INCR` en pipeline | |
 | **SSH** | TCP por puerto de intranet | Comando remoto con clave, y `scp` de 5 MiB en ambos sentidos con el mismo SHA-256 | Probado con OpenSSH en Alpine. El puerto de intranet va sin TLS, así que usa esta vía solo dentro de la red de confianza. |
 
 | **Impresora de red** (emulada) | TCP por puerto de intranet | Trabajo de impresión de 300 KB enviado con el cierre de envío habitual, y guardado idéntico byte a byte | Emulada con `examples/devices/printer_emu.py`. Prueba con una impresora real antes de usarla. |
@@ -437,7 +436,6 @@ Los flags reemplazan el valor del archivo cuando los escribes, y se validan igua
 -tls-key            tls.key_path
 -db-host, -db-port, -db-user, -db-password, -db-name, -db-ssl-mode
 -nats-url           nats.url
--redis-*            valores de Redis (el servidor todavía no usa Redis)
 ```
 
 ### Cuentas de administrador

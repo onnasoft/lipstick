@@ -69,16 +69,6 @@ type SecretsConfig struct {
 	KeyFile string `yaml:"key_file"` // default: secret.key, in the working directory
 }
 
-type RedisConfig struct {
-	Host         string `yaml:"host"`
-	Port         int    `yaml:"port"`
-	Password     string `yaml:"password"`
-	Database     int    `yaml:"database"`
-	PoolSize     int    `yaml:"pool_size"`
-	MinIdleConns int    `yaml:"min_idle_conns"`
-	PoolTimeout  int    `yaml:"pool_timeout"`
-}
-
 type AppConfig struct {
 	// AdminSecretKey is no longer used: admin accounts are created from the console
 	// (lipstick-server admin create). It is still accepted so existing files load; the
@@ -91,7 +81,6 @@ type AppConfig struct {
 	Admin    AdminConfig    `yaml:"admin"`
 	TLS      TLSConfig      `yaml:"tls"`
 	Database DatabaseConfig `yaml:"database"`
-	Redis    RedisConfig    `yaml:"redis"`
 	Secrets  SecretsConfig  `yaml:"secrets"`
 	Nats     NatsConfig     `yaml:"nats"`
 	// Limits bound visitors and admin requests. Zero disables a limit; see server/limits.
@@ -343,8 +332,6 @@ func CheckOnly() bool { return checkOnly }
 func loadConfig() (AppConfig, error) {
 	var configPath string
 	var adminAddress, managerAddress, proxyAddress, tlsCert, tlsKey string
-	var redisHost, redisPassword string
-	var redisPort, redisDatabase, redisPoolSize, redisMinIdleConns, redisPoolTimeout int
 	var dbHost, dbUser, dbPassword, dbName, dbSSLMode string
 	var dbPort int
 	var natsURL string
@@ -361,14 +348,6 @@ func loadConfig() (AppConfig, error) {
 		},
 		Proxy: ProxyConfig{
 			Address: ":5050",
-		},
-		Redis: RedisConfig{
-			Host:         "localhost",
-			Port:         6379,
-			Database:     0,
-			PoolSize:     10,
-			MinIdleConns: 3,
-			PoolTimeout:  30,
 		},
 		Database: DatabaseConfig{
 			Host:     "localhost",
@@ -396,13 +375,6 @@ func loadConfig() (AppConfig, error) {
 	flag.StringVar(&proxyAddress, "proxy-addr", "", "Address for visitors (overrides proxy.address)")
 	flag.StringVar(&tlsCert, "tls-cert", "", "Path to the TLS certificate (overrides tls.certificate_path)")
 	flag.StringVar(&tlsKey, "tls-key", "", "Path to the TLS key (overrides tls.key_path)")
-	flag.StringVar(&redisHost, "redis-host", "", "Redis host (overrides redis.host)")
-	flag.IntVar(&redisPort, "redis-port", 0, "Redis port (overrides redis.port)")
-	flag.StringVar(&redisPassword, "redis-password", "", "Redis password (overrides redis.password)")
-	flag.IntVar(&redisDatabase, "redis-db", 0, "Redis database index (overrides redis.database)")
-	flag.IntVar(&redisPoolSize, "redis-pool-size", 0, "Redis pool size (overrides redis.pool_size)")
-	flag.IntVar(&redisMinIdleConns, "redis-min-idle-conns", 0, "Redis minimum idle connections (overrides redis.min_idle_conns)")
-	flag.IntVar(&redisPoolTimeout, "redis-pool-timeout", 0, "Redis pool timeout in seconds (overrides redis.pool_timeout)")
 	flag.StringVar(&dbHost, "db-host", "", "Database host (overrides database.host)")
 	flag.IntVar(&dbPort, "db-port", 0, "Database port (overrides database.port)")
 	flag.StringVar(&dbUser, "db-user", "", "Database user (overrides database.user)")
@@ -414,7 +386,7 @@ func loadConfig() (AppConfig, error) {
 	flag.Parse()
 
 	// Only flags the user actually wrote override the file. A flag left at its
-	// zero value, such as -redis-db 0, still counts when it is written.
+	// zero value, such as -db-port 0, still counts when it is written.
 	set := map[string]bool{}
 	flag.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
@@ -433,27 +405,6 @@ func loadConfig() (AppConfig, error) {
 		}
 		if set["tls-key"] {
 			cfg.TLS.KeyPath = tlsKey
-		}
-		if set["redis-host"] {
-			cfg.Redis.Host = redisHost
-		}
-		if set["redis-port"] {
-			cfg.Redis.Port = redisPort
-		}
-		if set["redis-password"] {
-			cfg.Redis.Password = redisPassword
-		}
-		if set["redis-db"] {
-			cfg.Redis.Database = redisDatabase
-		}
-		if set["redis-pool-size"] {
-			cfg.Redis.PoolSize = redisPoolSize
-		}
-		if set["redis-min-idle-conns"] {
-			cfg.Redis.MinIdleConns = redisMinIdleConns
-		}
-		if set["redis-pool-timeout"] {
-			cfg.Redis.PoolTimeout = redisPoolTimeout
 		}
 		if set["db-host"] {
 			cfg.Database.Host = dbHost
