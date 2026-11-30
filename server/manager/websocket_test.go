@@ -58,10 +58,10 @@ func dialWS(t *testing.T, st *stack) *websocket.Conn {
 	pool := x509.NewCertPool()
 	pool.AppendCertsFromPEM(pem)
 	d := websocket.Dialer{
-		TLSClientConfig:  &tls.Config{RootCAs: pool, ServerName: "localhost", MinVersion: tls.VersionTLS12},
+		TLSClientConfig:  &tls.Config{RootCAs: pool, ServerName: testDomain, MinVersion: tls.VersionTLS12},
 		HandshakeTimeout: 10 * time.Second,
 	}
-	c, _, err := d.Dial("wss://"+st.proxyAddr+"/ws", http.Header{"Host": []string{"localhost"}})
+	c, _, err := d.Dial("wss://"+st.proxyAddr+"/ws", http.Header{"Host": []string{testDomain}})
 	if err != nil {
 		t.Fatalf("websocket through the tunnel: %v", err)
 	}

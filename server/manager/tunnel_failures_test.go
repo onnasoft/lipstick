@@ -3,6 +3,7 @@ package manager
 import (
 	"crypto/tls"
 	"fmt"
+	"github.com/OnnaSoft/lipstick/helper"
 	"net/http"
 	"testing"
 	"time"
@@ -20,8 +21,9 @@ func TestRefusedTunnelSetupsAreCounted(t *testing.T) {
 	}
 	upgrade := func(host, key string) {
 		t.Helper()
-		req, _ := http.NewRequest("GET", fmt.Sprintf("https://127.0.0.1:%s/", st.managerPort), nil)
-		req.Host = host
+		req, _ := http.NewRequest("GET", fmt.Sprintf("https://127.0.0.1:%s%s", st.managerPort, controlPath), nil)
+		req.Host = testTunnelHost
+		req.Header.Set(helper.DomainHeader, host)
 		req.Header.Set("Connection", "Upgrade")
 		req.Header.Set("Upgrade", "lipstick")
 		if key != "" {

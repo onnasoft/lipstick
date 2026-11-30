@@ -225,7 +225,8 @@ func dialMux() (net.Conn, error) {
 	if passthroughOK.Load() {
 		headers.Set(helper.PassthroughHeader, "1")
 	}
-	conn, err := httpmanager.ConnectByAddress(serverURL+"/mux", headers)
+	headers.Set(helper.DomainHeader, configuration.Domain)
+	conn, err := httpmanager.ConnectByAddress(serverURL+"/_lipstick/mux", headers)
 	if err != nil {
 		return nil, err
 	}

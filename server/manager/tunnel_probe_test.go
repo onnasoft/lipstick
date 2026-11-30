@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"github.com/OnnaSoft/lipstick/helper"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -13,8 +14,9 @@ import (
 func probeUpgrade(t *testing.T, r *router, host, key string) (int, string) {
 	t.Helper()
 	engine := gin.New()
-	engine.GET("/", r.upgrade)
-	req := httptest.NewRequest(http.MethodGet, "http://"+host+":5051/", nil)
+	engine.GET(controlPath, r.upgrade)
+	req := httptest.NewRequest(http.MethodGet, "http://"+testTunnelHost+":5050"+controlPath, nil)
+	req.Header.Set(helper.DomainHeader, host)
 	if key != "" {
 		req.Header.Set("Authorization", key)
 	}

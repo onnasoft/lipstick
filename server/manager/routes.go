@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/OnnaSoft/lipstick/logger"
@@ -33,8 +32,7 @@ func configureRouter(manager *Manager) {
 	router := &router{manager: manager}
 	r := gin.New()
 
-	r.GET("/health", router.health)
-	r.GET("/", router.upgrade)
+	r.GET(controlPath, router.upgrade)
 
 	manager.engine = r
 }
@@ -46,8 +44,7 @@ func (r *router) health(c *gin.Context) {
 }
 
 func (r *router) upgrade(c *gin.Context) {
-	host := c.Request.Host
-	domainName := strings.Split(host, ":")[0]
+	domainName := requestDomain(c.Request)
 	// This port is public. A caller without the domain's key must learn nothing about the domain:
 	// an unknown domain, a domain whose key is empty, and a wrong key all answer 401 with the same
 	// body. Only a caller that proves the key learns that the domain is disabled (403). The mux and

@@ -32,8 +32,9 @@ La admin API escucha en `127.0.0.1` dentro del contenedor, así que el panel no 
 
 | Puerto del host | Qué es |
 |---|---|
-| 5050 | Visitantes (HTTPS). Es lo que se publica. |
-| 5051 | Clientes del túnel (HTTPS). |
+| 5050 | Público: visitantes y clientes del túnel (HTTPS). Los clientes se conectan al subdominio `proxy.tunnel_host` de `lipstick/config.yml`. Es lo único que se publica. |
+
+Pon en `lipstick/config.yml` tu subdominio de túnel (`proxy.tunnel_host`) y asegúrate de que su certificado lo cubra. Los clientes usan `https://<tunnel_host>:5050`.
 
 PostgreSQL no publica puertos: solo es accesible desde la red de compose.
 

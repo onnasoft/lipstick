@@ -33,7 +33,7 @@ func TestClusterAdvertiseAddressMustBeHostPort(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "host:port") {
 		t.Fatalf("address without port not reported: %v", err)
 	}
-	if err := clusterConfig(&ClusterConfig{AdvertiseAddress: "server-a.internal:5051"}).Validate(); err != nil {
+	if err := clusterConfig(&ClusterConfig{AdvertiseAddress: "server-a.internal:5050"}).Validate(); err != nil {
 		t.Fatalf("valid address rejected: %v", err)
 	}
 }

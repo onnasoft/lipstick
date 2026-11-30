@@ -48,7 +48,7 @@ func TestTunnelProofBelongsToItsDomain(t *testing.T) {
 
 	server, peer := net.Pipe()
 	defer peer.Close()
-	req := &http.Request{Host: otherDomain, Header: http.Header{}}
+	req := &http.Request{Host: testTunnelHost, Header: http.Header{helper.DomainHeader: {otherDomain}}}
 	req.Header.Set(helper.ProofHeader, helper.TunnelProof(appKey, ticket)) // the app's key, sent for the other domain
 	go m.handleTunnel(server, req, ticket)
 	if !refusedWithin(peer, 2*time.Second) {
@@ -57,7 +57,7 @@ func TestTunnelProofBelongsToItsDomain(t *testing.T) {
 
 	server2, peer2 := net.Pipe()
 	defer peer2.Close()
-	req2 := &http.Request{Host: otherDomain, Header: http.Header{}}
+	req2 := &http.Request{Host: testTunnelHost, Header: http.Header{helper.DomainHeader: {otherDomain}}}
 	req2.Header.Set(helper.ProofHeader, helper.TunnelProof(otherKey, ticket))
 	go m.handleTunnel(server2, req2, ticket)
 	if refusedWithin(peer2, 300*time.Millisecond) {
@@ -76,7 +76,7 @@ func TestMuxProofBelongsToItsDomain(t *testing.T) {
 
 	server, peer := net.Pipe()
 	defer peer.Close()
-	req := &http.Request{Host: otherDomain, Header: http.Header{}}
+	req := &http.Request{Host: testTunnelHost, Header: http.Header{helper.DomainHeader: {otherDomain}}}
 	req.Header.Set(helper.MuxNonceHeader, nonce)
 	req.Header.Set(helper.ProofHeader, helper.MuxProof(appKey, nonce))
 	go m.handleMux(server, req)
@@ -86,7 +86,7 @@ func TestMuxProofBelongsToItsDomain(t *testing.T) {
 
 	server2, peer2 := net.Pipe()
 	defer peer2.Close()
-	req2 := &http.Request{Host: otherDomain, Header: http.Header{}}
+	req2 := &http.Request{Host: testTunnelHost, Header: http.Header{helper.DomainHeader: {otherDomain}}}
 	req2.Header.Set(helper.MuxNonceHeader, nonce)
 	req2.Header.Set(helper.ProofHeader, helper.MuxProof(otherKey, nonce))
 	go m.handleMux(server2, req2)

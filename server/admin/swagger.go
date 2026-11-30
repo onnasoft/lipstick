@@ -12,11 +12,11 @@ package admin
 // @description
 // @description **Example with curl.** The certificate is self-signed, so use -k:
 // @description
-// @description `curl -k -X POST 'https://127.0.0.1:5052/login' -H 'Content-Type: application/json' -d '{"username": "jtorres", "password": "<your password>"}'`
+// @description `curl -k -X POST 'https://127.0.0.1:5051/login' -H 'Content-Type: application/json' -d '{"username": "jtorres", "password": "<your password>"}'`
 // @description
 // @description Copy the token from the answer, then:
 // @description
-// @description `curl -k -X POST 'https://127.0.0.1:5052/domains/localhost/visitor-users' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' -d '{"username": "jtorres"}'`
+// @description `curl -k -X POST 'https://127.0.0.1:5051/domains/localhost/visitor-users' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' -d '{"username": "jtorres"}'`
 // @description
 // @description Without a valid token the answer is 401 Unauthorized.
 // @BasePath /

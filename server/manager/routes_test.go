@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"github.com/OnnaSoft/lipstick/helper"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -59,8 +60,9 @@ func newTestRouter(domains map[string]*auth.Domain) *router {
 func serveUpgrade(t *testing.T, r *router, key string) int {
 	t.Helper()
 	engine := gin.New()
-	engine.GET("/", r.upgrade)
-	req := httptest.NewRequest(http.MethodGet, "http://app.example.com:5051/", nil)
+	engine.GET(controlPath, r.upgrade)
+	req := httptest.NewRequest(http.MethodGet, "http://"+testTunnelHost+":5050"+controlPath, nil)
+	req.Header.Set(helper.DomainHeader, "app.example.com")
 	if key != "" {
 		req.Header.Set("Authorization", key)
 	}

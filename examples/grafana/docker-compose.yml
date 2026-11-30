@@ -2,7 +2,7 @@
 #   docker compose up -d
 # Grafana: http://localhost:3000 (user admin; set GRAFANA_ADMIN_PASSWORD before the first start)
 # Prometheus: http://localhost:9090
-# Both use the host network so Prometheus can reach the admin listener on 127.0.0.1:5052.
+# Both use the host network so Prometheus can reach the admin listener on 127.0.0.1:5051.
 services:
   prometheus:
     image: prom/prometheus:latest

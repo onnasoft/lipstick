@@ -77,10 +77,11 @@ func startClient(proxyTarget string) {
 	fmt.Println("Connecting to", serverURL)
 	// The passthrough check comes before the sessions: a session opened earlier would
 	// not carry the passthrough header, and the server would end TLS for this client.
-	passthroughOK.Store(configuration.Passthrough && probePassthrough(proxyTarget, serverURL))
+	passthroughOK.Store(configuration.Passthrough && probePassthrough(proxyTarget, configuration.Domain))
 	startMux(proxyTarget)
 	headers := http.Header{}
 	headers.Set("authorization", configuration.APISecret)
+	headers.Set(helper.DomainHeader, configuration.Domain)
 	if configuration.IntranetPort > 0 {
 		headers.Set("X-Lipstick-Intranet-Port", strconv.Itoa(configuration.IntranetPort))
 	}
@@ -95,8 +96,8 @@ func startClient(proxyTarget string) {
 
 	retryDelay := minRetryDelay
 	for {
-		passthroughOK.Store(configuration.Passthrough && probePassthrough(proxyTarget, serverURL))
-		conn, err := httpmanager.Connect(serverURL, headers)
+		passthroughOK.Store(configuration.Passthrough && probePassthrough(proxyTarget, configuration.Domain))
+		conn, err := httpmanager.Connect(serverURL+"/_lipstick/control", headers)
 		if err != nil {
 			log.Printf("Error connecting to %s: %v (retrying in %s)\n", serverURL, err, retryDelay)
 			time.Sleep(retryDelay)
@@ -220,11 +221,12 @@ func establishConnection(protocol, proxyTarget, ticket string, port int, report 
 			log.Printf("connection for ticket %s failed: %v", ticket, r)
 		}
 	}()
-	url := serverURL + "/" + ticket
+	url := serverURL + "/_lipstick/tunnel/" + ticket
 
 	// The proof shows the server this client knows the key, without sending it.
 	headers := http.Header{}
 	headers.Set(helper.ProofHeader, helper.TunnelProof(configuration.APISecret, ticket))
+	headers.Set(helper.DomainHeader, configuration.Domain)
 	connection, err := httpmanager.ConnectByAddress(url, headers)
 	if err != nil {
 		// No connection exists yet, so there is nothing to answer on.

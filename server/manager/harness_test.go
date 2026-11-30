@@ -40,7 +40,12 @@ import (
 	gormlogger "gorm.io/gorm/logger"
 )
 
-const testDomain = "localhost"
+// testDomain is the visitor domain of the tests. testTunnelHost is the tunnel host: clients
+// connect to it, and it is served on the same port as the visitors.
+const (
+	testDomain     = "app.test"
+	testTunnelHost = "localhost"
+)
 
 // newTestDB opens a SQLite database for one test, with the production schema. It
 // is a file in a temporary directory, so every test starts empty.
@@ -62,22 +67,30 @@ func newTestDB(t *testing.T) *gorm.DB {
 	return conn
 }
 
-// serverCert loads the repository's server certificate, the one clients trust.
+// serverCert makes the certificate of the test server. It is always generated: the names it
+// covers (localhost, the visitor domain) must be the ones the tests use, not whatever
+// certificate sits in server/certs on this machine.
 func serverCert(t *testing.T) (tls.Certificate, string) {
 	t.Helper()
-	dir := filepath.Join("..", "certs")
-	crt := filepath.Join(dir, "server.crt")
-	key := filepath.Join(dir, "server.key")
-	if _, err := os.Stat(crt); err != nil {
-		// The repository ships no certificate; generate one for the tests.
-		return selfSigned(t, "lipstick-test")
-	}
-	cert, err := tls.LoadX509KeyPair(crt, key)
-	if err != nil {
-		t.Skipf("no usable server certificate in %s: %v", dir, err)
-	}
-	return cert, crt
+	sharedCertOnce.Do(func() {
+		// Every server of one test cluster must present the same certificate, so the others
+		// trust it. The PEM file lives for the whole test run, not for this test.
+		dir, err := os.MkdirTemp("", "lipstick-test-cert")
+		if err != nil {
+			t.Fatal(err)
+		}
+		sharedCertDir = dir
+		sharedCert, sharedCertPath = selfSigned(t, "lipstick-test")
+	})
+	return sharedCert, sharedCertPath
 }
+
+var (
+	sharedCertOnce sync.Once
+	sharedCert     tls.Certificate
+	sharedCertPath string
+	sharedCertDir  string
+)
 
 // selfSigned makes a certificate for localhost and 127.0.0.1, and writes it to a
 // temporary PEM file, returned as the second value.
@@ -92,7 +105,7 @@ func selfSigned(t *testing.T, cn string) (tls.Certificate, string) {
 		Subject:               pkix.Name{CommonName: cn},
 		NotBefore:             time.Now().Add(-time.Hour),
 		NotAfter:              time.Now().Add(time.Hour),
-		DNSNames:              []string{"localhost"},
+		DNSNames:              []string{"localhost", "app.test"},
 		IPAddresses:           []net.IP{net.ParseIP("127.0.0.1")},
 		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
@@ -110,7 +123,7 @@ func selfSigned(t *testing.T, cn string) (tls.Certificate, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(t.TempDir(), cn+".crt")
+	path := filepath.Join(sharedOrTestDir(t), cn+".crt")
 	if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -212,16 +225,17 @@ func startStack(t *testing.T, opts stackOptions) *stack {
 
 	st.cleanups = append(st.cleanups, func() { m.trafficManager.Close() })
 
-	// Manager port (clients connect here): TLS, served by the manager's own loop.
-	mlis, err := net.Listen("tcp", "localhost:0")
+	// One public port: visitors and tunnel clients both connect to it, and the tunnel host
+	// selects the control paths. The same port is what a client's server URL names.
+	m.SetTunnelHost(testTunnelHost)
+	raw, err := net.Listen("tcp", "localhost:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	st.managerPort = fmt.Sprint(mlis.Addr().(*net.TCPAddr).Port)
-	go m.ServeListener(tls.NewListener(mlis, tlsConfig))
-	st.cleanups = append(st.cleanups, func() { mlis.Close() })
+	st.proxyAddr = raw.Addr().String()
+	st.managerPort = fmt.Sprint(raw.Addr().(*net.TCPAddr).Port)
 
-	// A cluster member advertises the manager address the other servers reach.
+	// A cluster member advertises the address the other servers reach it at.
 	if opts.bus != nil {
 		if err := m.StartCluster(config.ClusterConfig{AdvertiseAddress: "localhost:" + st.managerPort}, tlsConfig, opts.bus); err != nil {
 			t.Fatal(err)
@@ -229,11 +243,6 @@ func startStack(t *testing.T, opts stackOptions) *stack {
 	}
 
 	// Proxy: SNI listener, then the same handlers as main.go.
-	raw, err := net.Listen("tcp", "localhost:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	st.proxyAddr = raw.Addr().String()
 	sni := helper.NewSNIListener(raw, tlsConfig)
 	sni.SetRoute(m.RoutePassthrough)
 	proxy := helper.NewListenerManager(sni)
@@ -325,6 +334,7 @@ type clientConfig struct {
 func writeClientConfig(t *testing.T, st *stack, c clientConfig) string {
 	t.Helper()
 	var b strings.Builder
+	fmt.Fprintf(&b, "domain: %q\n", testDomain)
 	fmt.Fprintf(&b, "api_secret: %q\n", st.apiKey)
 	fmt.Fprintf(&b, "server_url: %q\n", "https://localhost:"+st.managerPort)
 	fmt.Fprintf(&b, "proxy_pass:\n  - %q\n", c.ProxyPass)
@@ -560,4 +570,13 @@ func dialUDP(t *testing.T, host string, port int) *net.UDPConn {
 		t.Fatal(err)
 	}
 	return c
+}
+
+// sharedOrTestDir is where the test certificate file is written: the shared directory when
+// it exists, else the test's own temporary directory.
+func sharedOrTestDir(t *testing.T) string {
+	if sharedCertDir != "" {
+		return sharedCertDir
+	}
+	return t.TempDir()
 }

@@ -3,7 +3,7 @@
 #   1. Crea la contraseña de la base: deploy/secrets/db_password.txt (una línea, sin salto final)
 #   2. Pon la misma contraseña en deploy/lipstick/config.yml (database.password)
 #   3. docker compose up -d --build
-# Visitantes: https://<host>:5050   Clientes del túnel: https://<host>:5051
+# Un solo puerto público, 5050: visitantes y clientes del túnel (el subdominio tunnel_host).
 # Las cuentas de administración se crean con deploy/README.md.
 
 name: lipstick
@@ -37,7 +37,6 @@ services:
         condition: service_healthy
     ports:
       - "5050:5050"
-      - "5051:5051"
     volumes:
       - ./lipstick/config.yml:/etc/lipstick/config.yml:ro
       - lipstick-state:/var/lib/lipstick

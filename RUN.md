@@ -6,7 +6,7 @@ Lipstick tiene dos partes: el **servidor**, que recibe el tráfico público, y e
 
 - Go instalado.
 - PostgreSQL en `localhost:5432` con el usuario y la base de datos de `server/config.yml`.
-- NATS en `localhost:4222`. Si no lo tienes, instálalo y arráncalo, por ejemplo con `nats-server -p 4222`.
+- NATS no hace falta para una instancia única. Solo un cluster lo usa.
 
 ## 1. Servidor
 
@@ -24,9 +24,10 @@ La primera vez se genera un certificado TLS autofirmado en `server/certs/`. El s
 
 | Puerto | Uso |
 |--------|-----|
-| 5050 | Proxy: aquí entran los visitantes (`https://`) |
-| 5051 | Manager: aquí se conecta el cliente (`https://`) |
-| 5052 | Admin API (`https://`, solo en `127.0.0.1`, para crear dominios) |
+| 5050 | Público: aquí entran los visitantes y los clientes del túnel (`https://`). Los clientes llegan al host `proxy.tunnel_host` |
+| 5051 | Admin API (`https://`, solo en `127.0.0.1`, para crear dominios) |
+
+En `server/config.yml` pon `proxy.tunnel_host: localhost` para la prueba local. El dominio de los visitantes debe ser otro nombre: aquí usamos `app.test`.
 
 Si el servidor no arranca, el mensaje indica qué falta: la configuración, un puerto ocupado o una base de datos o NATS sin responder.
 
@@ -43,19 +44,19 @@ lipstick-server admin create -username jtorres
 Cada dominio necesita un registro con una clave que el cliente usará. Esa clave no es una cuenta de admin. Entra con tu cuenta y créala con la admin API. El `TOKEN` de abajo lo obtiene de `/login`; reemplaza la contraseña por la tuya:
 
 ```bash
-TOKEN=$(curl -sk -X POST https://127.0.0.1:5052/login -H 'Content-Type: application/json' -d '{"username":"jtorres","password":"<tu contraseña>"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')
+TOKEN=$(curl -sk -X POST https://127.0.0.1:5051/login -H 'Content-Type: application/json' -d '{"username":"jtorres","password":"<tu contraseña>"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')
 CLIENT_KEY=$(openssl rand -hex 24)
 echo "$CLIENT_KEY" > client_key.txt   # guarda la clave del cliente
 
-curl -sk -X POST https://localhost:5052/domains \
+curl -sk -X POST https://127.0.0.1:5051/domains \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  --data "{\"name\":\"localhost\",\"apiKey\":\"$CLIENT_KEY\",\"allowMultipleConnections\":true}"
+  --data "{\"name\":\"app.test\",\"apiKey\":\"$CLIENT_KEY\",\"allowMultipleConnections\":true}"
 ```
 
-Para ver los dominios registrados: `curl -sk https://localhost:5052/domains -H "Authorization: Bearer $TOKEN"`. La respuesta no incluye la clave del cliente; la clave solo se puede escribir, no leer.
+Para ver los dominios registrados: `curl -sk https://127.0.0.1:5051/domains -H "Authorization: Bearer $TOKEN"`. La respuesta no incluye la clave del cliente; la clave solo se puede escribir, no leer.
 
-Para ver el consumo diario de un dominio entre dos fechas (formato `YYYY-MM-DD`): `curl -sk "https://localhost:5052/domains/localhost/traffic?from=2026-01-01&to=2026-12-31" -H "Authorization: Bearer $TOKEN"`. Ya no está en el puerto de clientes.
+Para ver el consumo diario de un dominio entre dos fechas (formato `YYYY-MM-DD`): `curl -sk "https://127.0.0.1:5051/domains/app.test/traffic?from=2026-01-01&to=2026-12-31" -H "Authorization: Bearer $TOKEN"`. Está en la misma admin API, solo en local.
 
 La admin API solo escucha en `127.0.0.1`, así que no es accesible desde otras máquinas. Usa `-k` porque el certificado es autofirmado.
 
@@ -73,7 +74,8 @@ En otra terminal, desde la raíz del repo:
 
 ```bash
 go run ./client \
-  -s https://localhost:5051 \
+  -d app.test \
+  -s https://localhost:5050 \
   -p 127.0.0.1:8082 \
   -k "$(cat client_key.txt)" \
   -ca server/certs/server.crt
@@ -85,7 +87,7 @@ Si prefieres un binario, compílalo una vez y ejecútalo con los mismos flags:
 
 ```bash
 go build -o lipstick-client ./client
-./lipstick-client -s https://localhost:5051 -p 127.0.0.1:8082 -k "$(cat client_key.txt)" -ca server/certs/server.crt
+./lipstick-client -d app.test -s https://localhost:5050 -p 127.0.0.1:8082 -k "$(cat client_key.txt)" -ca server/certs/server.crt
 ```
 
 Para no escribir `-ca` cada vez, puedes poner en un YAML del cliente:
@@ -99,10 +101,10 @@ ca_file: /ruta/absoluta/a/lipstick/server/certs/server.crt
 Salida esperada:
 
 ```
-https://localhost:5051 [127.0.0.1:8082]
+https://localhost:5050 [127.0.0.1:8082]
 Presiona Ctrl+C para salir.
-Connecting to https://localhost:5051
-Connected to server at https://localhost:5051
+Connecting to https://localhost:5050
+Connected to server at https://localhost:5050
 ```
 
 Para desconectarlo, presiona `Ctrl+C`. Si el cliente se desconecta, intenta reconectarse cada 3 segundos.
@@ -111,14 +113,15 @@ Los flags:
 
 | Flag | Qué es | Ejemplo |
 |------|--------|---------|
-| `-s` | URL del manager del servidor. Debe usar `https://` porque el servidor tiene TLS | `https://localhost:5051` |
+| `-d` | Subdominio que atiende este cliente. Es el nombre que llega a los visitantes | `app.test` |
+| `-s` | URL del túnel del servidor (su `proxy.tunnel_host` y puerto). Debe usar `https://` | `https://localhost:5050` |
 | `-p` | Servicio local que quieres exponer, `host:puerto`. Puedes pasar varios separados por espacio | `127.0.0.1:8082` |
 | `-k` | Clave del dominio, la que creaste con la admin API | contenido de `client_key.txt` |
 | `-ca` | Archivo PEM del certificado del servidor, para confiar en un certificado autofirmado | `server/certs/server.crt` |
 
-El nombre del dominio sale de la URL de `-s`. Con `localhost:5051` el dominio es `localhost`.
+El dominio lo indica `-d`, no la URL de `-s`. La URL de `-s` es el host del túnel del servidor.
 
-Si el cliente imprime `Connected to server at https://localhost:5051`, la conexión está activa. Si la clave es incorrecta, el servidor la rechaza, pero el cliente todavía dice `Connected` (punto 31 de `revision.md`); revisa el log del servidor para confirmar.
+Si el cliente imprime `Connected to server at https://localhost:5050`, la conexión está activa. Si la clave es incorrecta, el servidor la rechaza, pero el cliente todavía dice `Connected` (punto 31 de `revision.md`); revisa el log del servidor para confirmar.
 
 ## 3. Probar el túnel
 
@@ -132,7 +135,7 @@ cd /tmp/demo && python3 -m http.server 8082 --bind 127.0.0.1
 Luego, desde otra terminal, pide el archivo a través del servidor:
 
 ```bash
-curl -sk -H "Host: localhost" https://localhost:5050/archivo.txt
+curl -sk --resolve app.test:5050:127.0.0.1 https://app.test:5050/archivo.txt
 ```
 
 `-k` acepta el certificado autofirmado. Si devuelve `hola desde mi servicio local`, el túnel funciona.

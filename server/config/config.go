@@ -20,15 +20,17 @@ import (
 )
 
 type ProxyConfig struct {
+	// Address is the one public port: visitors and tunnel clients both connect here.
 	Address string `yaml:"address"`
+	// TunnelHost is the subdomain tunnel clients connect to, for example connect.example.com.
+	// The server serves its control paths (/_lipstick/...) on that host only, so a visitor
+	// domain can never reach them. It must be a host name, not an IP, and the certificate must
+	// cover it.
+	TunnelHost string `yaml:"tunnel_host"`
 	// UDP also opens a DTLS proxy on the same address and port number. Visitors
 	// speak DTLS with the server's certificate, and the SNI picks the domain, as
 	// the TLS proxy does. Off by default.
 	UDP bool `yaml:"udp"`
-}
-
-type ManagerConfig struct {
-	Address string `yaml:"address"`
 }
 
 type AdminConfig struct {
@@ -80,7 +82,6 @@ type AppConfig struct {
 	// Debug turns on debug logging, a larger database pool and the pprof endpoint on :6060.
 	Debug    bool           `yaml:"debug"`
 	Proxy    ProxyConfig    `yaml:"proxy"`
-	Manager  ManagerConfig  `yaml:"manager"`
 	Admin    AdminConfig    `yaml:"admin"`
 	TLS      TLSConfig      `yaml:"tls"`
 	Database DatabaseConfig `yaml:"database"`
@@ -105,7 +106,7 @@ type AppConfig struct {
 // ClusterConfig describes this server to the others.
 type ClusterConfig struct {
 	// AdvertiseAddress is the host:port other servers use to reach this server's
-	// manager port, for example "server-a.internal:5051".
+	// proxy port, for example "server-a.internal:5050".
 	AdvertiseAddress string `yaml:"advertise_address"`
 	// CAFile is the CA that signs the other servers' certificates. Empty means
 	// this server's own certificate is the trusted one.
@@ -159,7 +160,6 @@ func (c AppConfig) Validate() error {
 
 	listeners := []struct{ name, addr string }{
 		{"proxy.address", c.Proxy.Address},
-		{"manager.address", c.Manager.Address},
 		{"admin.address", c.Admin.Address},
 	}
 	seen := map[string]string{}
@@ -178,6 +178,10 @@ func (c AppConfig) Validate() error {
 			errs = append(errs, fmt.Errorf("%s and %s both use %q", other, l.name, l.addr))
 		}
 		seen[l.addr] = l.name
+	}
+
+	if err := validateTunnelHost(c.Proxy.TunnelHost); err != nil {
+		errs = append(errs, fmt.Errorf("proxy.tunnel_host: %w", err))
 	}
 
 	if c.Database.Host == "" {
@@ -335,7 +339,7 @@ func CheckOnly() bool { return checkOnly }
 
 func loadConfig() (AppConfig, error) {
 	var configPath string
-	var adminAddress, managerAddress, proxyAddress, tlsCert, tlsKey string
+	var adminAddress, proxyAddress, tlsCert, tlsKey string
 	var dbHost, dbUser, dbPassword, dbName, dbSSLMode string
 	var dbPort int
 	var natsURL string
@@ -345,10 +349,7 @@ func loadConfig() (AppConfig, error) {
 		Logging: LoggingConfig{Format: "text"},
 		Admin: AdminConfig{
 			// Loopback only: the admin API should not be reachable from the network.
-			Address: "127.0.0.1:5052",
-		},
-		Manager: ManagerConfig{
-			Address: ":5051",
+			Address: "127.0.0.1:5051",
 		},
 		Proxy: ProxyConfig{
 			Address: ":5050",
@@ -374,7 +375,6 @@ func loadConfig() (AppConfig, error) {
 	flag.StringVar(&configPath, "c", "/etc/lipstick/config.yml", "Path to the configuration file")
 	flag.BoolVar(&checkOnly, "check", false, "Validate the configuration and exit, without starting anything")
 	flag.StringVar(&adminAddress, "admin-addr", "", "Address for the admin API (overrides admin.address)")
-	flag.StringVar(&managerAddress, "manager-addr", "", "Address for tunnel client connections (overrides manager.address)")
 	flag.StringVar(&proxyAddress, "proxy-addr", "", "Address for visitors (overrides proxy.address)")
 	flag.StringVar(&tlsCert, "tls-cert", "", "Path to the TLS certificate (overrides tls.certificate_path)")
 	flag.StringVar(&tlsKey, "tls-key", "", "Path to the TLS key (overrides tls.key_path)")
@@ -396,9 +396,6 @@ func loadConfig() (AppConfig, error) {
 	overrides := func(cfg *AppConfig) {
 		if set["admin-addr"] {
 			cfg.Admin.Address = adminAddress
-		}
-		if set["manager-addr"] {
-			cfg.Manager.Address = managerAddress
 		}
 		if set["proxy-addr"] {
 			cfg.Proxy.Address = proxyAddress
@@ -591,4 +588,29 @@ func (l LoggingConfig) validate() error {
 		return nil
 	}
 	return fmt.Errorf("logging.format must be text or json, not %q", l.Format)
+}
+
+// validateTunnelHost checks the subdomain tunnel clients use. It must be a host name made of
+// labels of letters, digits and hyphens: an IP address cannot be used in SNI.
+func validateTunnelHost(host string) error {
+	if host == "" {
+		return errors.New("is required: the subdomain tunnel clients connect to, for example connect.example.com")
+	}
+	if net.ParseIP(host) != nil {
+		return fmt.Errorf("%q is an IP address: use a host name", host)
+	}
+	if len(host) > 253 {
+		return errors.New("is longer than 253 characters")
+	}
+	for _, label := range strings.Split(strings.ToLower(host), ".") {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return fmt.Errorf("%q is not a valid host name", host)
+		}
+		for _, r := range label {
+			if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') {
+				return fmt.Errorf("%q is not a valid host name", host)
+			}
+		}
+	}
+	return nil
 }

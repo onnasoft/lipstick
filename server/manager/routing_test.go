@@ -11,7 +11,7 @@ import (
 func visitWithin(t *testing.T, st *stack, c *http.Client, path string) (int, time.Duration) {
 	t.Helper()
 	start := time.Now()
-	resp, err := c.Get("https://localhost" + path)
+	resp, err := c.Get("https://" + testDomain + path)
 	took := time.Since(start)
 	if err != nil {
 		return 0, took

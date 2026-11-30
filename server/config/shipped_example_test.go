@@ -20,7 +20,7 @@ func TestShippedExampleLoads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("shipped example does not load: %v", err)
 	}
-	if cfg.Manager.Address != ":5051" || cfg.Admin.Address != "127.0.0.1:5052" {
+	if cfg.Proxy.Address != ":5050" || cfg.Proxy.TunnelHost == "" || cfg.Admin.Address != "127.0.0.1:5051" {
 		t.Fatalf("unexpected values from the example: %+v", cfg)
 	}
 	if !strings.HasSuffix(cfg.TLS.KeyPath, filepath.Join("certs", "server.key")) {

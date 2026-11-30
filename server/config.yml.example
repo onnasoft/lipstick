@@ -10,17 +10,15 @@
 #   lipstick-server admin create -username NOMBRE
 # No hace falta ninguna clave aquí.
 
-# Visitantes: aquí entran las peticiones públicas (https://).
+# Puerto público: aquí entran los visitantes y los clientes del túnel (https://).
 proxy:
   address: ":5050"
-
-# Clientes: aquí se conecta el cliente del túnel (https://).
-manager:
-  address: ":5051"
+  # Subdominio al que se conectan los clientes del túnel. Debe cubrirlo el certificado.
+  tunnel_host: "connect.example.com"   # CAMBIAR
 
 # Admin API: solo para crear y editar dominios. Escucha solo en local.
 admin:
-  address: "127.0.0.1:5052"
+  address: "127.0.0.1:5051"
 
 # Obligatorio. Si los archivos no existen, se genera un certificado autofirmado
 # en esas rutas al arrancar. Para usar tu propio certificado, pon sus rutas.

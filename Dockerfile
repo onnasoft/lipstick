@@ -33,7 +33,7 @@ WORKDIR /var/lib/lipstick
 
 # The admin API listens on 127.0.0.1 inside the container by default, so it is not
 # reachable from the host. Use `docker compose run` for the admin accounts (deploy/README.md).
-EXPOSE 5050 5051
+EXPOSE 5050
 
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/lipstick"]

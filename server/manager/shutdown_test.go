@@ -41,7 +41,7 @@ func TestDrainLetsVisitInProgressFinish(t *testing.T) {
 	done := make(chan result, 1)
 	go func() {
 		c := st.visitorClient(t, st.caFile)
-		resp, err := c.Get("https://localhost/")
+		resp, err := c.Get("https://app.test/")
 		if err != nil {
 			done <- result{err: err}
 			return
@@ -72,7 +72,7 @@ func TestDrainLetsVisitInProgressFinish(t *testing.T) {
 	// The visitor listener is closed: a new visit cannot get in.
 	c := st.visitorClient(t, st.caFile)
 	c.Timeout = 3 * time.Second
-	if resp, err := c.Get("https://localhost/"); err == nil {
+	if resp, err := c.Get("https://app.test/"); err == nil {
 		resp.Body.Close()
 		t.Fatalf("a new visit got in during the drain: %d", resp.StatusCode)
 	}
@@ -89,7 +89,7 @@ func TestDrainGivesUpAtTimeout(t *testing.T) {
 	go func() {
 		c := st.visitorClient(t, st.caFile)
 		c.Timeout = 15 * time.Second
-		if resp, err := c.Get("https://localhost/"); err == nil {
+		if resp, err := c.Get("https://app.test/"); err == nil {
 			resp.Body.Close()
 		}
 	}()

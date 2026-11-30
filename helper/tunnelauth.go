@@ -14,6 +14,10 @@ import (
 // that knows the domain's key. The key itself is never sent on that connection.
 const ProofHeader = "X-Lipstick-Proof"
 
+// DomainHeader names the visitor domain a control request is for. The Host header of a
+// control request is the tunnel host, so the domain travels here.
+const DomainHeader = "X-Lipstick-Domain"
+
 // PassthroughHeader is sent on a mux connection by a client whose service ends TLS
 // itself, with a certificate for the domain. Its value is "1".
 const PassthroughHeader = "X-Lipstick-Passthrough"

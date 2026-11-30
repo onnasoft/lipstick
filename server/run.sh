@@ -17,7 +17,7 @@ CONFIG="$SERVER_DIR/config.yml"
 
 if [[ ! -f "$CONFIG" ]]; then
   echo "No existe $CONFIG" >&2
-  echo "Crea server/config.yml con database, nats y tls (revisa los nombres de las claves en server/config/config.go)." >&2
+  echo "Crea server/config.yml con proxy.tunnel_host, database y tls (revisa los nombres de las claves en server/config/config.go)." >&2
   exit 1
 fi
 
@@ -50,11 +50,11 @@ fi
 
 cat <<EOF
 
-Servidor: https://localhost:5050 (visitantes), https://localhost:5051 (clientes), https://127.0.0.1:5052 (admin, solo local)
+Servidor: https://localhost:5050 (visitantes y clientes del túnel), https://127.0.0.1:5051 (admin, solo local)
 
 Para conectar un cliente, en otra terminal:
   cd $ROOT
-  go run ./client -s https://localhost:5051 -p 127.0.0.1:8082 -k "$CLIENT_KEY" -ca "$SERVER_DIR/certs/server.crt"
+  go run ./client -d DOMINIO -s https://localhost:5050 -p 127.0.0.1:8082 -k "$CLIENT_KEY" -ca "$SERVER_DIR/certs/server.crt"
 
 Clave del cliente (de client_key.txt): $CLIENT_KEY
 Detalles en RUN.md.

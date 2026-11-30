@@ -45,7 +45,7 @@ func lifecycle(t *testing.T, database *gorm.DB, service string) {
 	for i := 0; i < 20; i++ {
 		c := st.visitorClient(t, st.caFile)
 		c.Timeout = 10 * time.Second
-		resp, err := c.Get("https://localhost/hello")
+		resp, err := c.Get("https://app.test/hello")
 		if err != nil {
 			t.Fatalf("visit %d: %v", i, err)
 		}

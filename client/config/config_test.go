@@ -17,13 +17,13 @@ func writeYAML(t *testing.T, body string) string {
 }
 
 func TestFlagsAloneAreEnoughWithDefaults(t *testing.T) {
-	cfg, err := loadConfig([]string{"-c", filepath.Join(t.TempDir(), "missing.yml"), "-k", "secret-key-value"})
+	cfg, err := loadConfig([]string{"-c", filepath.Join(t.TempDir(), "missing.yml"), "-k", "secret-key-value", "-d", "app.example.com"})
 	if err == nil {
 		// A missing file is fine only when it was not passed explicitly.
 		t.Fatalf("explicit -c must fail when the file is missing, got %+v", cfg)
 	}
 
-	cfg, err = loadConfig([]string{"-k", "secret-key-value"})
+	cfg, err = loadConfig([]string{"-k", "secret-key-value", "-d", "app.example.com"})
 	if err != nil {
 		t.Fatalf("defaults with -k should be valid: %v", err)
 	}
@@ -33,7 +33,7 @@ func TestFlagsAloneAreEnoughWithDefaults(t *testing.T) {
 }
 
 func TestRejectsPlainHTTPServerURL(t *testing.T) {
-	_, err := loadConfig([]string{"-s", "http://localhost:5051", "-k", "secret-key-value"})
+	_, err := loadConfig([]string{"-s", "http://localhost:5050", "-k", "secret-key-value", "-d", "app.example.com"})
 	if err == nil || !strings.Contains(err.Error(), "https://") {
 		t.Fatalf("http:// server_url must be rejected, got: %v", err)
 	}
@@ -60,12 +60,12 @@ func TestReportsAllProblemsTogether(t *testing.T) {
 }
 
 func TestYAMLValuesAndFlagOverride(t *testing.T) {
-	path := writeYAML(t, "api_secret: from-file-key\nserver_url: https://file.example.com:5051\nproxy_pass:\n  - 127.0.0.1:9000\n  - 127.0.0.1:9001\n")
+	path := writeYAML(t, "domain: app.example.com\napi_secret: from-file-key\nserver_url: https://file.example.com:5050\nproxy_pass:\n  - 127.0.0.1:9000\n  - 127.0.0.1:9001\n")
 	cfg, err := loadConfig([]string{"-c", path})
 	if err != nil {
 		t.Fatalf("valid file rejected: %v", err)
 	}
-	if cfg.APISecret != "from-file-key" || cfg.ServerURL != "https://file.example.com:5051" || len(cfg.ProxyPass) != 2 {
+	if cfg.APISecret != "from-file-key" || cfg.ServerURL != "https://file.example.com:5050" || len(cfg.ProxyPass) != 2 {
 		t.Fatalf("file values not loaded: %+v", cfg)
 	}
 
@@ -79,7 +79,7 @@ func TestYAMLValuesAndFlagOverride(t *testing.T) {
 }
 
 func TestUnknownYAMLKeyIsAnError(t *testing.T) {
-	path := writeYAML(t, "api_secret: k\nproxyPass:\n  - 127.0.0.1:8082\n")
+	path := writeYAML(t, "domain: app.example.com\napi_secret: k\nproxyPass:\n  - 127.0.0.1:8082\n")
 	_, err := loadConfig([]string{"-c", path})
 	if err == nil || !strings.Contains(err.Error(), "proxyPass") {
 		t.Fatalf("old key name must be reported, got: %v", err)

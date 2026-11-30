@@ -18,7 +18,7 @@ func TestSingleServerNeedsNoNats(t *testing.T) {
 func TestClusterNeedsNats(t *testing.T) {
 	c := validConfig()
 	c.Nats = NatsConfig{}
-	c.Cluster = &ClusterConfig{AdvertiseAddress: "a.internal:5051"}
+	c.Cluster = &ClusterConfig{AdvertiseAddress: "a.internal:5050"}
 	err := c.Validate()
 	if err == nil || !strings.Contains(err.Error(), "nats.url") {
 		t.Fatalf("cluster without nats.url not reported: %v", err)

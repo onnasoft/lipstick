@@ -42,7 +42,7 @@ func TestVisitsAvoidAnUnreadyHolder(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		c := entry.visitorClient(t, entry.caFile)
 		c.Timeout = 10 * time.Second
-		resp, err := c.Get("https://localhost/")
+		resp, err := c.Get("https://app.test/")
 		if err != nil {
 			t.Fatalf("visit %d: %v", i, err)
 		}

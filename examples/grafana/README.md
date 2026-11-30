@@ -22,7 +22,7 @@ Stop with `docker compose down`.
 
 ## Notes
 
-- The admin listener, which serves `/metrics`, binds to `127.0.0.1:5052`. Prometheus must run
+- The admin listener, which serves `/metrics`, binds to `127.0.0.1:5051`. Prometheus must run
   on the same machine, so both containers use the host network. For Prometheus on another
   machine, expose the metrics through a proxy you control, not the admin port.
 - The server's certificate is self-signed by default, so `prometheus/prometheus.yml` skips TLS

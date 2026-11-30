@@ -813,7 +813,7 @@ type visitorUserBody struct {
 
 // @Summary Add a visitor user
 // @Description Creates a user of a restricted domain with its own secret. Send the secret in the body (at least 32 characters) or omit it: then the server generates one and returns it in this response, the only time it is shown. The user signs each request with HMAC-SHA256 using that secret and sends it in the Authorization header as LipstickHMAC user, ts, nonce and sig. Usernames: 1 to 64 letters, digits, dots, underscores, at signs or hyphens.
-// @Description Example: after logging in (see /login), curl -k -X POST 'https://127.0.0.1:5052/domains/localhost/visitor-users' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' -d '{"username": "jtorres"}'. Without a valid token the answer is 401.
+// @Description Example: after logging in (see /login), curl -k -X POST 'https://127.0.0.1:5051/domains/localhost/visitor-users' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' -d '{"username": "jtorres"}'. Without a valid token the answer is 401.
 // @Tags visitor-auth
 // @Security BearerAuth
 // @Accept json

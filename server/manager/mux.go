@@ -5,7 +5,6 @@ import (
 	"net"
 	"net/http"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -72,7 +71,7 @@ func (c *nonceCache) take(nonce string, now time.Time) bool {
 // handleMux authenticates a mux connection and keeps it as a session of the domain's hub.
 // On any failure the connection is closed without sending bytes.
 func (manager *Manager) handleMux(conn net.Conn, req *http.Request) {
-	domainName := strings.Split(req.Host, ":")[0]
+	domainName := requestDomain(req)
 	nonce := req.Header.Get(helper.MuxNonceHeader)
 	now := time.Now()
 

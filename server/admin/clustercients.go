@@ -17,7 +17,7 @@ func (a *Admin) SetClusterClients(fn func(domain string) ([]manager.ClusterClien
 
 // clusterClientView is one client, with the server it is connected to.
 type clusterClientView struct {
-	Node        string    `json:"node" example:"server-a:5051"`
+	Node        string    `json:"node" example:"server-a:5050"`
 	ID          uint64    `json:"id" example:"3"`
 	Address     string    `json:"address" example:"203.0.113.7:51422"`
 	IP          string    `json:"ip" example:"203.0.113.7"`

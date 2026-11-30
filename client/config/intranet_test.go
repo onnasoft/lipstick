@@ -6,7 +6,7 @@ import (
 )
 
 func TestIntranetPortFlagIsRead(t *testing.T) {
-	cfg, err := loadConfig([]string{"-k", "secret-key-value", "-intranet-port", "5105"})
+	cfg, err := loadConfig([]string{"-k", "secret-key-value", "-d", "app.example.com", "-intranet-port", "5105"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -16,7 +16,7 @@ func TestIntranetPortFlagIsRead(t *testing.T) {
 }
 
 func TestIntranetPortDefaultsToNone(t *testing.T) {
-	cfg, err := loadConfig([]string{"-k", "secret-key-value"})
+	cfg, err := loadConfig([]string{"-k", "secret-key-value", "-d", "app.example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func TestIntranetPortDefaultsToNone(t *testing.T) {
 }
 
 func TestIntranetPortOutOfRangeIsRejected(t *testing.T) {
-	_, err := loadConfig([]string{"-k", "secret-key-value", "-intranet-port", "70000"})
+	_, err := loadConfig([]string{"-k", "secret-key-value", "-d", "app.example.com", "-intranet-port", "70000"})
 	if err == nil || !strings.Contains(err.Error(), "not a port number") {
 		t.Fatalf("port 70000 accepted: %v", err)
 	}

@@ -13,7 +13,7 @@ Ejemplo, con el servidor de intranet configurado:
 
 ```bash
 python3 examples/devices/camera_emu.py 8090 &
-go run ./client -s https://localhost:5051 -p 127.0.0.1:8090 -k "$(cat client_key.txt)" \
+go run ./client -d DOMINIO -s https://localhost:5050 -p 127.0.0.1:8090 -k "$(cat client_key.txt)" \
   -ca server/certs/server.crt -intranet-port 5105
 curl http://192.168.40.12:5105/snapshot.jpg -o foto.jpg
 ```

@@ -149,6 +149,7 @@ func main() {
 	// Read before the variable named manager shadows the package.
 	clusterStatus := func() ([]manager.DomainStats, error) { return manager.ReadClusterStatus(conn, time.Now()) }
 	manager := manager.SetupManager(tlsConfig)
+	manager.SetTunnelHost(conf.Proxy.TunnelHost)
 	sniProxy.SetRoute(manager.RoutePassthrough)
 	manager.StartRequestPersistence(requestStore)
 	if conf.Cluster != nil {
@@ -165,7 +166,7 @@ func main() {
 	// The state of every server goes to the database, and the admin reads it back from
 	// there, so any server of a cluster answers with the same numbers.
 	hostname, _ := os.Hostname()
-	nodeName := hostname + "/" + conf.Manager.Address
+	nodeName := hostname + "/" + conf.Proxy.Address
 	manager.StartNodeStatus(conn, nodeName)
 	if conf.Cluster != nil {
 		admin.SetClusterClients(manager.ClusterClients, nodeName)
@@ -235,7 +236,6 @@ func main() {
 		go manager.HandleHTTPConn(c, req)
 	})
 
-	go manager.Listen()
 	go admin.Listen()
 	go proxy.ListenAndServe()
 	if dtlsProxy != nil {

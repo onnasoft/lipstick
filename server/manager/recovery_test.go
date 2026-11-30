@@ -25,7 +25,7 @@ func visitBody(t *testing.T, st *stack) (int, string) {
 	t.Helper()
 	c := st.visitorClient(t, st.caFile)
 	c.Timeout = 10 * time.Second
-	resp, err := c.Get("https://localhost/")
+	resp, err := c.Get("https://app.test/")
 	if err != nil {
 		return 0, ""
 	}

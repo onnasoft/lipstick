@@ -32,7 +32,7 @@ func TestFailoverToAnotherHolder(t *testing.T) {
 
 	c := entry.visitorClient(t, entry.caFile)
 	status, body := func() (int, string) {
-		resp, err := c.Get("https://localhost/hello")
+		resp, err := c.Get("https://app.test/hello")
 		if err != nil {
 			return 0, ""
 		}

@@ -53,7 +53,7 @@ func TestVisitsAreSharedAcrossHolders(t *testing.T) {
 		// A new connection per visit: a kept-alive connection is one visit's route, not many.
 		c := entry.visitorClient(t, entry.caFile)
 		c.Timeout = 10 * time.Second
-		resp, err := c.Get("https://localhost/")
+		resp, err := c.Get("https://app.test/")
 		if err != nil {
 			t.Fatalf("visit %d: %v", i, err)
 		}

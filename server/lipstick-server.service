@@ -24,7 +24,7 @@ PrivateTmp=true
 ReadOnlyPaths=/etc/lipstick/config.yml
 ReadWritePaths=/etc/lipstick/certs /var/lib/lipstick
 
-# Ports 5050 to 5052 are above 1024, so no capability is needed.
+# Ports 5050 and 5051 are above 1024, so no capability is needed.
 NoNewPrivileges=true
 CapabilityBoundingSet=
 AmbientCapabilities=

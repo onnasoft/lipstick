@@ -29,7 +29,8 @@ Tu servicio está detrás de NAT, de un router doméstico, de un 4G o de un fire
 ```
                    internet                        tu red (sin puertos abiertos)
   visitante ──https──▶ [ servidor lipstick ] ◀──https── [ cliente lipstick ] ──▶ tu servicio
-             :5050                              :5051                       127.0.0.1:8082
+             :5050 (un solo puerto)                                            127.0.0.1:8082
+  app.ejemplo.com                      connect.ejemplo.com (túnel)
 ```
 
 ## Rendimiento
@@ -91,18 +92,18 @@ Antes de declarar un rendimiento para producción, conviene medir en la red real
 | Parte | Dónde corre | Qué hace |
 |-------|-------------|----------|
 | **Servidor** (`server/`) | Máquina con IP pública | Recibe visitantes, mantiene la conexión de cada cliente y une ambas partes. |
-| **Admin API** (`server/admin/`) | Servidor, solo en `127.0.0.1:5052` | Crea y configura dominios, y consulta el tráfico. |
+| **Admin API** (`server/admin/`) | Servidor, solo en `127.0.0.1:5051` | Crea y configura dominios, y consulta el tráfico. |
 | **Cliente** (`client/`) | Tu máquina, junto al servicio | Mantiene la conexión de control y abre conexiones inversas para cada visitante. |
 | **PostgreSQL** | Junto al servidor | Guarda dominios y el tráfico diario. |
 | **NATS** | Junto al servidor | Solo para el cluster: cada servidor publica qué dominios tiene con sesiones activas. No transporta tráfico de visitantes. |
 
 ### Ciclo de una petición
 
-1. **Registro.** El cliente se conecta a `https://servidor:5051` con la clave del dominio. El servidor valida la clave en tiempo constante y responde `200`. A partir de ahí, la conexión queda abierta como canal de control.
-2. **Llega un visitante.** Un navegador conecta a `https://servidor:5050`. El servidor termina el TLS y lee el primer bloque de datos descifrado.
+1. **Registro.** El cliente se conecta a `https://connect.ejemplo.com:5050/_lipstick/control` con la clave del dominio y el nombre del dominio en la cabecera `X-Lipstick-Domain`. El servidor valida la clave en tiempo constante y responde `200`. A partir de ahí, la conexión queda abierta como canal de control.
+2. **Llega un visitante.** Un navegador conecta a `https://app.ejemplo.com:5050`. El servidor termina el TLS y lee el primer bloque de datos descifrado. El host del túnel (`connect.ejemplo.com`) no es un dominio de visitantes: ahí solo viven las rutas de control bajo `/_lipstick/`.
 3. **Elección del dominio.** Si los datos son HTTP, el dominio sale del header `Host`. Si no, sale del SNI del handshake TLS. Con ese nombre se elige el **hub** del dominio, que es el objeto que coordina a sus clientes.
 4. **Ticket.** El hub genera un ticket aleatorio de 128 bits y lo envía por el canal de control del cliente. La conexión del visitante queda en espera.
-5. **Conexión inversa.** El cliente abre `https://servidor:5051/<ticket>`, es decir, una conexión nueva **desde el cliente hacia el servidor**. El servidor empareja esa conexión con la del visitante.
+5. **Conexión inversa.** El cliente abre `https://connect.ejemplo.com:5050/_lipstick/tunnel/<ticket>`, es decir, una conexión nueva **desde el cliente hacia el servidor**. El servidor empareja esa conexión con la del visitante.
 6. **Transferencia.** El cliente reenvía los bytes al servicio local (`-p`). Las respuestas vuelven por el mismo camino.
 
 Si ningún cliente atiende en 30 segundos, el visitante recibe `502`. Cada hub admite como máximo 1024 visitantes en espera.
@@ -132,7 +133,7 @@ Cada dominio tiene una clave. Con `allowMultipleConnections: true` puede haber v
 server/
   main.go            arranque: configuración, TLS, listeners
   config/            YAML y flags, validación, generación de certificados
-  manager/           hub por dominio, listener del manager, upgrade, tickets
+  manager/           hub por dominio, control (/_lipstick/), tickets
   admin/             API de administración
   auth/              dominios en PostgreSQL, caché de 5 minutos
   traffic/           contadores de bytes por dominio y día
@@ -140,7 +141,7 @@ server/
   subscriptions/     conexión compartida a NATS
 client/
   main.go            conexión de control y ciclo de tickets
-  manager/           conexión al servidor y conexión inversa
+  manager/           conexión de control y conexión inversa
   handlers/          reenvío HTTP, WebSocket y TCP al servicio local
   tlsconf/           política de verificación de certificados
   config/            YAML y flags
@@ -340,7 +341,7 @@ En el robot, el servicio local escucha en `127.0.0.1:8080`:
 
 ```bash
 go run ./client \
-  -s https://robots.example.com:5051 \
+  -d robot.example.com -s https://connect.example.com:5050 \
   -p 127.0.0.1:8080 \
   -k "$(cat /etc/robot/lipstick.key)" \
   -ca /etc/robot/server-ca.pem
@@ -352,7 +353,7 @@ El operador abre `https://robot-42.example.com:5050/` y llega al panel. Para que
 
 - Un dominio y una clave por robot. Rota la clave si se pierde un equipo.
 - Pon el cliente bajo un servicio de sistema con reinicio automático.
-- Protege el servidor con un firewall: permite `5050` y `5051`, y no expongas `5052`.
+- Protege el servidor con un firewall: permite `5050`. La admin API (`5051`) escucha solo en `127.0.0.1`, así que no hace falta abrirla.
 - Mide la latencia real del enlace antes de diseñar la interfaz del operador.
 - Registra en el robot qué sesiones se abren y cuándo.
 
@@ -377,13 +378,13 @@ Pasos detallados en [`RUN.md`](RUN.md). En resumen:
 Crea un dominio con la admin API (ver [Referencia](#referencia-del-servidor)) y conecta un cliente:
 
 ```bash
-go run ./client -s https://localhost:5051 -p 127.0.0.1:8082 -k "$(cat client_key.txt)" -ca server/certs/server.crt
+go run ./client -d app.test -s https://localhost:5050 -p 127.0.0.1:8082 -k "$(cat client_key.txt)" -ca server/certs/server.crt
 ```
 
 Un visitante llega con:
 
 ```bash
-curl -sk -H "Host: localhost" https://localhost:5050/archivo.txt
+curl -sk --resolve app.test:5050:127.0.0.1 https://app.test:5050/archivo.txt
 ```
 
 ## Referencia del servidor
@@ -392,9 +393,8 @@ curl -sk -H "Host: localhost" https://localhost:5050/archivo.txt
 
 | Puerto | Uso | Por defecto |
 |--------|-----|-------------|
-| `5050` | Visitantes (`proxy.address`), HTTPS | `:5050` |
-| `5051` | Clientes (`manager.address`), HTTPS | `:5051` |
-| `5052` | Admin API (`admin.address`), HTTPS | `127.0.0.1:5052` |
+| `5050` | Público: visitantes y clientes del túnel (`proxy.address`), HTTPS. Los clientes llegan al subdominio `proxy.tunnel_host` | `:5050` |
+| `5051` | Admin API (`admin.address`), HTTPS, solo en local | `127.0.0.1:5051` |
 | según la política | Puertos reservados para la intranet, **sin TLS** (`intranet_ports`) | solo redes permitidas por dominio |
 
 ### Archivo de configuración
@@ -404,9 +404,9 @@ El servidor lee un YAML (`-c`, por defecto `/etc/lipstick/config.yml`). Parte de
 | Clave | Por defecto | Descripción |
 |-------|-------------|-------------|
 | `admin_secret_key` | ya no se usa | Solo protegía la admin API, que ahora usa cuentas (`lipstick-server admin create`). No afecta a los clientes del túnel, que se autentican con la clave de su dominio. Si queda en tu archivo, el servidor avisa al arrancar y puedes borrarla. |
-| `proxy.address` | `:5050` | Listener de visitantes. |
-| `manager.address` | `:5051` | Listener de clientes. |
-| `admin.address` | `127.0.0.1:5052` | Listener de la admin API. |
+| `proxy.address` | `:5050` | Puerto público: visitantes y clientes del túnel. |
+| `proxy.tunnel_host` | obligatorio | Subdominio al que se conectan los clientes, por ejemplo `connect.ejemplo.com`. Su certificado debe cubrirlo. Las rutas de control (`/_lipstick/...`) solo viven ahí. |
+| `admin.address` | `127.0.0.1:5051` | Listener de la admin API. |
 | `tls.certificate_path` | `certs/server.crt` | Certificado. Se genera si no existe. Las rutas relativas son relativas al archivo de configuración. |
 | `tls.key_path` | `certs/server.key` | Clave privada. Se genera si no existe. |
 | `database.host` | `localhost` | Host de PostgreSQL. |
@@ -420,7 +420,7 @@ El servidor lee un YAML (`-c`, por defecto `/etc/lipstick/config.yml`). Parte de
 | `nats.username` / `nats.password` | vacío | Credenciales de NATS. Van juntas, y nunca por una conexión `nats://` sin TLS. |
 | `nats.token` | vacío | Alternativa a usuario y contraseña. No se combina con ellos. |
 | `nats.ca_file` | vacío | CA que firma el certificado del servidor NATS, para `tls://`. |
-| `cluster.advertise_address` | desactivado | Dirección `host:puerto` del puerto de manager de este servidor, tal como la alcanzan los otros servidores. Activa el cluster. |
+| `cluster.advertise_address` | desactivado | Dirección `host:puerto` del puerto público (`proxy.address`) de este servidor, tal como la alcanzan los otros servidores. Activa el cluster. |
 | `cluster.ca_file` | vacío | CA que firma los certificados de los otros servidores. Vacío: se confía en el certificado propio de este servidor. |
 | `intranet_ports` | desactivado | Puertos TCP sin TLS, reservados por los clientes dentro de una política. Ver [Puertos sin TLS](#puertos-sin-tls-para-la-intranet). |
 
@@ -431,7 +431,6 @@ Los flags reemplazan el valor del archivo cuando los escribes, y se validan igua
 ```text
 -c                  archivo de configuración (por defecto /etc/lipstick/config.yml)
 -admin-addr         admin.address
--manager-addr       manager.address
 -proxy-addr         proxy.address
 -tls-cert           tls.certificate_path
 -tls-key            tls.key_path
@@ -465,7 +464,7 @@ Para entrar a la API, `POST /login` con usuario y contraseña devuelve un token.
 
 El primer superusuario se crea siempre desde la consola. Los demás los crea un superusuario desde el panel o la API. No puedes bloquear tu propia cuenta, y nunca puede quedar sin un superusuario activo.
 
-**Desde el panel** (`https://127.0.0.1:5052/`, tras iniciar sesión) hay estas pantallas: *Panel* (estado del servidor), *Dominios* (listado, alta, detalle con tráfico de 30 días y configuración), *Tráfico y peticiones* (filtros por dominio, puerto, fechas, método y estado), *Usuarios visitantes* (crear, rotar el secreto y borrar), *Mi cuenta* (cambiar tu contraseña), *Cuentas de administrador* (solo superusuarios) y *Configuración*. Un secreto o una clave nueva se muestra una sola vez en un recuadro; cópialos en ese momento.
+**Desde el panel** (`https://127.0.0.1:5051/`, tras iniciar sesión) hay estas pantallas: *Panel* (estado del servidor), *Dominios* (listado, alta, detalle con tráfico de 30 días y configuración), *Tráfico y peticiones* (filtros por dominio, puerto, fechas, método y estado), *Usuarios visitantes* (crear, rotar el secreto y borrar), *Mi cuenta* (cambiar tu contraseña), *Cuentas de administrador* (solo superusuarios) y *Configuración*. Un secreto o una clave nueva se muestra una sola vez en un recuadro; cópialos en ese momento.
 
 El panel está en inglés por defecto y tiene español: el idioma se elige en el menú de tu usuario (arriba a la derecha) y se guarda en el navegador. Solo tiene tema claro.
 
@@ -495,14 +494,14 @@ Sin sesión válida, la API responde `401`. El puerto de administración escucha
 | `POST /login` | Entra con usuario y contraseña de una cuenta de administrador y devuelve un token de sesión. |
 | `POST /logout` | Cierra la sesión del token. |
 | `POST /web/login` | Entra desde el panel: el token va en la cookie, no en la respuesta. Requiere la cabecera `X-Lipstick-CSRF: 1`. |
-| `GET /` | Panel web (`https://127.0.0.1:5052/`) con dominios, conexiones, tráfico y peticiones recientes. Sin sesión muestra solo el formulario de entrada. `/ui` redirige aquí. |
+| `GET /` | Panel web (`https://127.0.0.1:5051/`) con dominios, conexiones, tráfico y peticiones recientes. Sin sesión muestra solo el formulario de entrada. `/ui` redirige aquí. |
 | `GET /requests?domain=&port=&limit=&from=&to=` | Peticiones HTTP terminadas (dominio, puerto de entrada, método, ruta sin query, estado, duración y tamaño de respuesta), de más reciente a más antigua. `port` filtra por puerto: `5050` es el proxy y los demás son puertos de intranet. Solo se registran peticiones HTTP; las conexiones TCP crudas de intranet no aparecen. Sin cabeceras ni cuerpos. Sin rango de fechas, devuelve las más recientes de memoria. Con `from` y/o `to` (`YYYY-MM-DD` o RFC 3339) consulta PostgreSQL, donde se guardan 7 días. Máximo 500. |
 
 Ejemplo:
 
 ```bash
-TOKEN=$(curl -sk -X POST https://127.0.0.1:5052/login -H 'Content-Type: application/json' -d '{"username":"jtorres","password":"<tu contraseña>"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')
-curl -sk -X POST https://127.0.0.1:5052/domains \
+TOKEN=$(curl -sk -X POST https://127.0.0.1:5051/login -H 'Content-Type: application/json' -d '{"username":"jtorres","password":"<tu contraseña>"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')
+curl -sk -X POST https://127.0.0.1:5051/domains \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   --data '{"name":"robot-42.example.com","apiKey":"<clave-larga-aleatoria>","allowMultipleConnections":false}'
 ```
@@ -591,8 +590,8 @@ header = lipstick_auth(SECRET, "GET", "/hello", "robot.example.com", "alice")
 Cada dominio puede limitar desde qué redes llegan sus visitantes. Es una lista de redes CIDR o direcciones sueltas, y si está vacía, el dominio no tiene restricción.
 
 ```bash
-TOKEN=$(curl -sk -X POST https://127.0.0.1:5052/login -H 'Content-Type: application/json' -d '{"username":"jtorres","password":"<tu contraseña>"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')
-curl -sk -X PATCH https://127.0.0.1:5052/domains/mi-dominio \
+TOKEN=$(curl -sk -X POST https://127.0.0.1:5051/login -H 'Content-Type: application/json' -d '{"username":"jtorres","password":"<tu contraseña>"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')
+curl -sk -X PATCH https://127.0.0.1:5051/domains/mi-dominio \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"allowedCidrs": ["10.0.0.0/8", "192.168.1.7"]}'
 ```
@@ -609,7 +608,7 @@ curl -sk -X PATCH https://127.0.0.1:5052/domains/mi-dominio \
 
 La referencia completa del API de administración está en Swagger UI:
 
-- Abre **https://127.0.0.1:5052/swagger/index.html** (con la configuración de ejemplo, solo desde la misma máquina).
+- Abre **https://127.0.0.1:5051/swagger/index.html** (con la configuración de ejemplo, solo desde la misma máquina).
 - La especificación OpenAPI está en `/swagger/doc.json`.
 
 **Autenticación:** las rutas que crean, cambian o borran datos, y las listas de usuarios y tokens de visitante, piden un token de sesión de administrador (`Authorization: Bearer <token>`, obtenido con `POST /login`). En Swagger UI pulsa **Authorize**, pega el token y prueba los endpoints desde ahí. Las lecturas de dominios, estadísticas y el registro de peticiones no piden sesión; solo son seguras mientras el puerto no sea alcanzable desde otras máquinas.
@@ -751,7 +750,7 @@ intranet_ports:
 ```
 
 ```bash
-go run ./client -s https://robots.example.com:5051 -p 192.168.1.50:9100 \
+go run ./client -d robot.example.com -s https://connect.example.com:5050 -p 192.168.1.50:9100 \
   -k "$(cat impresora.key)" -ca server-ca.pem -intranet-port 5105
 ```
 
@@ -783,7 +782,8 @@ Al arrancar, el servidor avisa cada vez que reserva un puerto sin TLS.
 ### Flags
 
 ```text
--s   URL del servidor. Debe empezar por https://. Por defecto https://localhost:5051
+-d   subdominio que atiende este cliente, por ejemplo app.ejemplo.com (obligatorio)
+-s   URL del túnel del servidor (su proxy.tunnel_host y puerto). Debe empezar por https://. Por defecto https://localhost:5050
 -p   servicios locales a exponer, host:puerto, separados por espacios. Por defecto 127.0.0.1:8082
 -k   clave del dominio (la que creaste en la admin API)
 -ca  archivo PEM con el certificado del servidor o de su CA (necesario con certificado autofirmado)
@@ -818,8 +818,8 @@ Los flags reemplazan al archivo. Una clave desconocida es un error.
 - **Tickets** de 128 bits aleatorios, de un solo uso.
 - **Reglas de acceso por red (CIDR)** por dominio. Ver [Reglas de acceso por red](#reglas-de-acceso-por-red-cidr).
 - **Autenticación de visitantes** por dominio, con usuarios y tokens, opcional y restringida una vez activada. Ver [Autenticación de visitantes](#autenticación-de-visitantes).
-- **Sesiones autenticadas.** Cada conexión que el cliente abre hacia el servidor (`GET /<ticket>` o `GET /mux`) lleva una prueba `X-Lipstick-Proof`: HMAC-SHA256 de la clave del dominio. Para un ticket, la prueba cubre el ticket. Para una sesión de multiplexación, cubre un nonce de un solo uso que contiene la hora, y el servidor rechaza un nonce repetido o con más de dos minutos de diferencia con su reloj. La clave nunca viaja en esas conexiones, y una conexión sin prueba válida se cierra sin responder. Dentro de una sesión autenticada, el servidor abre streams y el cliente los acepta: solo el cliente que abrió la sesión recibe tráfico por ella. Un cliente anterior a estos cambios no sirve tráfico: hay que actualizar servidor y clientes juntos.
-- **Admin API** solo en loopback por defecto. Toda la API pide sesión de una cuenta de administrador creada desde la consola, salvo `/health` y el login. Si expones el puerto 5052 fuera de la máquina, cualquiera podrá ver dominios y tráfico.
+- **Sesiones autenticadas.** Cada conexión que el cliente abre hacia el servidor (`GET /_lipstick/tunnel/<ticket>` o `GET /_lipstick/mux`, con la cabecera `X-Lipstick-Domain`) lleva una prueba `X-Lipstick-Proof`: HMAC-SHA256 de la clave del dominio. Para un ticket, la prueba cubre el ticket. Para una sesión de multiplexación, cubre un nonce de un solo uso que contiene la hora, y el servidor rechaza un nonce repetido o con más de dos minutos de diferencia con su reloj. La clave nunca viaja en esas conexiones, y una conexión sin prueba válida se cierra sin responder. Dentro de una sesión autenticada, el servidor abre streams y el cliente los acepta: solo el cliente que abrió la sesión recibe tráfico por ella. Un cliente anterior a estos cambios no sirve tráfico: hay que actualizar servidor y clientes juntos.
+- **Admin API** solo en loopback por defecto. Toda la API pide sesión de una cuenta de administrador creada desde la consola, salvo `/health` y el login. Si expones el puerto 5051 fuera de la máquina, cualquiera podrá ver dominios y tráfico.
 - **Secretos fuera del repositorio.** `config.yml`, `client_key.txt`, `certs/` y las claves privadas están en `.gitignore`, y `.dockerignore` los excluye de la imagen.
 - **Pendiente:** ver [`revision.md`](revision.md). Incluye la clave de un certificado que estuvo en el historial del repositorio y el estado de las referencias de pull request, que GitHub no permite reescribir con un push normal.
 
@@ -876,14 +876,14 @@ Solo la imagen (necesita una base PostgreSQL accesible desde el contenedor, y la
 
 ```bash
 docker build -t lipstick .
-docker run -v /srv/lipstick/state:/var/lib/lipstick -v /srv/lipstick/config.yml:/etc/lipstick/config.yml:ro -p 5050:5050 -p 5051:5051 lipstick
+docker run -v /srv/lipstick/state:/var/lib/lipstick -v /srv/lipstick/config.yml:/etc/lipstick/config.yml:ro -p 5050:5050 lipstick
 ```
 
 La imagen corre como el usuario `65532`, así que el directorio `/srv/lipstick/state` debe ser escribible por ese usuario. Dentro de `/var/lib/lipstick` quedan `secret.key`, los certificados y las copias de la base; respáldalos. La admin API escucha en `127.0.0.1` dentro del contenedor, así que no es accesible desde el host.
 
 ## Métricas, readiness y alertas
 
-El servidor expone su estado en el listener de administración (por defecto `127.0.0.1:5052`, en HTTPS):
+El servidor expone su estado en el listener de administración (por defecto `127.0.0.1:5051`, en HTTPS):
 
 - **`GET /health`** informa del estado de las dependencias (base de datos, y NATS en un cluster). Responde 503 con `degraded` si alguna falla. Es para personas.
 - **`GET /ready`** dice si el servidor debe recibir tráfico nuevo. Responde 503 cuando el servidor está apagándose, todavía no escucha, o una dependencia falla, y nombra la condición (`draining`, `not_listening`, `database`…) sin mostrar textos de error. Un balanceador debe usar este.
@@ -922,7 +922,7 @@ scrape_configs:
     scheme: https
     scrape_interval: 15s
     static_configs:
-      - targets: ['127.0.0.1:5052']
+      - targets: ['127.0.0.1:5051']
     tls_config:
       ca_file: /ruta/a/tu/certificado.crt   # el de tls.certificate_path
 ```

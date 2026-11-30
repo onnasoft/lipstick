@@ -64,7 +64,7 @@ func load(t *testing.T, st *stack, workers int, d time.Duration, keepAlive bool)
 			var mine []time.Duration
 			for time.Now().Before(stop) {
 				start := time.Now()
-				resp, err := c.Get("https://localhost/hello")
+				resp, err := c.Get("https://app.test/hello")
 				if err != nil {
 					failN.Add(1)
 					continue
@@ -160,7 +160,7 @@ func TestStressFloodIsRefusedAndServiceRecovers(t *testing.T) {
 				c := st.visitorClient(t, st.caFile)
 				c.Timeout = 5 * time.Second
 				c.Transport.(*http.Transport).DisableKeepAlives = true
-				resp, err := c.Get("https://localhost/hello")
+				resp, err := c.Get("https://app.test/hello")
 				if err != nil {
 					refused.Add(1)
 					continue

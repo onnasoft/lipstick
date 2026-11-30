@@ -52,8 +52,9 @@ type presenceMsg struct {
 
 // cluster is the state of this server in its cluster.
 type cluster struct {
-	advertise string      // host:port of this server's manager, as the others reach it
-	tls       *tls.Config // trust for dialing the other servers
+	advertise  string      // host:port of this server's proxy port, as the others reach it
+	tunnelHost string      // the tunnel host: the name peers verify and send in SNI
+	tls        *tls.Config // trust for dialing the other servers
 
 	mu    sync.Mutex
 	peers map[string]map[string]peerState // domain -> server -> last presence
@@ -189,10 +190,11 @@ func (manager *Manager) StartCluster(conf config.ClusterConfig, tlsConfig *tls.C
 		return err
 	}
 	c := &cluster{
-		advertise: conf.AdvertiseAddress,
-		tls:       &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
-		peers:     make(map[string]map[string]peerState),
-		relays:    make(map[string]*relaySession),
+		advertise:  conf.AdvertiseAddress,
+		tunnelHost: manager.tunnelHost,
+		tls:        &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
+		peers:      make(map[string]map[string]peerState),
+		relays:     make(map[string]*relaySession),
 	}
 	if err := bus.SubscribeBroadcast(presenceSubject, func(data []byte) {
 		var m presenceMsg
@@ -354,7 +356,7 @@ func (c *cluster) relayFor(peer, domain string, apiKey func() (string, error)) (
 	if err != nil {
 		return nil, err
 	}
-	fresh, err := dialRelay(c.tls, peer, domain, k)
+	fresh, err := dialRelay(c.tls, peer, c.tunnelHost, domain, k)
 	if err != nil {
 		return nil, err
 	}
@@ -383,21 +385,22 @@ func (c *cluster) dropRelay(peer, domain string, rs *relaySession) {
 
 // dialRelay opens the authenticated relay session to a peer. The peer checks the
 // proof once, when the session opens.
-func dialRelay(base *tls.Config, peer, domain, apiKey string) (*relaySession, error) {
+func dialRelay(base *tls.Config, peer, tunnelHost, domain, apiKey string) (*relaySession, error) {
 	nonce, err := helper.NewMuxNonce(time.Now())
 	if err != nil {
 		return nil, err
 	}
+	// The peer's certificate is checked against the tunnel host, which every server of the
+	// cluster serves, and the same name is sent in SNI so the peer routes the relay to control.
 	tlsConf := base.Clone()
-	if host, _, err := net.SplitHostPort(peer); err == nil {
-		tlsConf.ServerName = host
-	}
+	tlsConf.ServerName = tunnelHost
 	conn, err := tls.DialWithDialer(&net.Dialer{Timeout: relayDialTimeout}, "tcp", peer, tlsConf)
 	if err != nil {
 		return nil, err
 	}
-	request := fmt.Sprintf("GET /relay HTTP/1.1\r\nHost: %s\r\n%s: %s\r\n%s: %s\r\n\r\n",
-		domain,
+	request := fmt.Sprintf("GET %s HTTP/1.1\r\nHost: %s\r\n%s: %s\r\n%s: %s\r\n%s: %s\r\n\r\n",
+		relayPath, tunnelHost,
+		helper.DomainHeader, domain,
 		helper.RelayNonceHeader, nonce,
 		helper.ProofHeader, helper.RelayProof(apiKey, nonce))
 	conn.SetWriteDeadline(time.Now().Add(relayWriteWait))
@@ -436,7 +439,7 @@ func relayBothWays(visitor net.Conn, peer net.Conn) {
 // handleRelay opens a relay session from a peer. It checks the proof and the nonce
 // once. The peer's streams then arrive as visitors, served by serveRelayStreams.
 func (manager *Manager) handleRelay(conn net.Conn, req *http.Request) {
-	domainName := strings.Split(req.Host, ":")[0]
+	domainName := requestDomain(req)
 	nonce := req.Header.Get(helper.RelayNonceHeader)
 	now := time.Now()
 

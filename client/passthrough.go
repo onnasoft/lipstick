@@ -4,7 +4,6 @@ import (
 	"crypto/tls"
 	"log"
 	"net"
-	"net/url"
 	"sync/atomic"
 	"time"
 
@@ -18,21 +17,20 @@ import (
 var passthroughOK atomic.Bool
 
 // probePassthrough checks the local TLS service at target. The handshake verifies
-// the certificate chain and the domain name, which is the host of serverURL. The
+// the certificate chain and the domain name, which is this client's domain. The
 // check is done at each connection, so an expired certificate stops the offer.
-func probePassthrough(proxyTarget, serverURL string) bool {
-	u, err := url.Parse(serverURL)
-	if err != nil || u.Hostname() == "" {
+func probePassthrough(proxyTarget, domain string) bool {
+	if domain == "" {
 		return false
 	}
 	_, target := helper.ParseTargetEndpoint(proxyTarget)
 	conn, err := tls.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}, "tcp", target, &tls.Config{
-		ServerName: u.Hostname(),
+		ServerName: domain,
 		RootCAs:    tlsconf.Roots(),
 		MinVersion: tls.VersionTLS12,
 	})
 	if err != nil {
-		log.Printf("passthrough not offered: %s does not present a valid certificate for %s: %v", target, u.Hostname(), err)
+		log.Printf("passthrough not offered: %s does not present a valid certificate for %s: %v", target, domain, err)
 		return false
 	}
 	conn.Close()

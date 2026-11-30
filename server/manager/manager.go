@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"crypto/tls"
 	"fmt"
-	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -15,7 +14,6 @@ import (
 	"github.com/OnnaSoft/lipstick/helper"
 	"github.com/OnnaSoft/lipstick/logger"
 	"github.com/OnnaSoft/lipstick/server/auth"
-	"github.com/OnnaSoft/lipstick/server/config"
 	"github.com/OnnaSoft/lipstick/server/limits"
 	"github.com/OnnaSoft/lipstick/server/traffic"
 	"github.com/gin-gonic/gin"
@@ -73,6 +71,7 @@ func (p *ProxyNotificationConn) Close() error {
 
 type Manager struct {
 	engine         *gin.Engine
+	tunnelHost     string // the subdomain that serves the control paths (proxy.tunnel_host)
 	hubs           sync.Map
 	trafficManager *traffic.TrafficManager
 	visitors       *limits.Visitors // rate and connection limits, see limits.go
@@ -86,8 +85,7 @@ type Manager struct {
 	persist        *persister
 	nodeStop       chan struct{} // closes to stop publishing this server's state, see nodestatus.go
 	statusDB       *gorm.DB      // where the cluster status is published, see StartNodeStatus
-	listenMu       sync.Mutex    // guards tunnelListener and draining
-	tunnelListener net.Listener  // the listener of tunnel clients, closed by Drain
+	listenMu       sync.Mutex    // guards draining
 	draining       bool          // set by Drain: the tunnel listener closing is then expected
 	visitsInFlight atomic.Int64  // visits waiting for their reply, across the hubs of this server
 	health         func() bool   // whether this server is ready to take visits, see SetHealth
@@ -209,8 +207,7 @@ func (m *Manager) Close() {
 }
 
 func (manager *Manager) handleTunnel(conn net.Conn, req *http.Request, ticket string) {
-	host := req.Host
-	domainName := strings.Split(host, ":")[0]
+	domainName := requestDomain(req)
 
 	// The ticket alone does not open a tunnel. The client must also prove it
 	// knows the domain's key, for every reverse connection it opens.
@@ -237,44 +234,12 @@ func (manager *Manager) handleTunnel(conn net.Conn, req *http.Request, ticket st
 	}
 }
 
-func (manager *Manager) Listen() {
-	var err error
-	config, configErr := config.GetConfig()
-	if configErr != nil {
-		logger.Default.Error("Error getting config:", configErr)
+func (manager *Manager) HandleHTTPConn(conn net.Conn, req *http.Request) {
+	// The tunnel host serves the control paths, never a visitor domain.
+	if manager.isTunnelHost(req.Host) {
+		manager.handleControl(conn, req)
 		return
 	}
-
-	logger.Default.Info("Listening manager on ", config.Manager.Address)
-
-	if manager.tlsConfig == nil {
-		log.Fatal("manager has no TLS configuration; TLS is required")
-	}
-	listener, err := tls.Listen("tcp", config.Manager.Address, manager.tlsConfig)
-	if err != nil {
-		log.Fatalf("manager cannot listen on %s: %v (check manager.address in the configuration)", config.Manager.Address, err)
-	}
-
-	if engineErr := manager.ServeListener(listener); engineErr != nil {
-		manager.listenMu.Lock()
-		expected := manager.draining
-		manager.listenMu.Unlock()
-		if !expected {
-			log.Fatalf("manager stopped serving: %v", engineErr)
-		}
-	}
-}
-
-// ServeListener serves the manager API and tunnel connections on an already open
-// listener. Listen uses it, and the integration tests use it too.
-func (manager *Manager) ServeListener(listener net.Listener) error {
-	manager.listenMu.Lock()
-	manager.tunnelListener = listener
-	manager.listenMu.Unlock()
-	return manager.engine.RunListener(NewCustomListener(listener, manager))
-}
-
-func (manager *Manager) HandleHTTPConn(conn net.Conn, req *http.Request) {
 	host := req.Host
 	domain := strings.Split(host, ":")[0]
 
@@ -415,9 +380,6 @@ func (manager *Manager) Drain(timeout time.Duration) int {
 	manager.announceLeaving()
 	manager.listenMu.Lock()
 	manager.draining = true
-	if manager.tunnelListener != nil {
-		manager.tunnelListener.Close()
-	}
 	manager.listenMu.Unlock()
 
 	deadline := time.Now().Add(timeout)

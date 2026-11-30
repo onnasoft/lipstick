@@ -7,11 +7,14 @@
 # TLS es obligatorio: server_url debe empezar por https://.
 # Las claves desconocidas hacen que el cliente no arranque.
 
+# CAMBIAR. Subdominio que atiende este cliente, por ejemplo app.example.com.
+domain: "app.example.com"
+
 # CAMBIAR. Clave del dominio, la que creaste con la admin API del servidor.
 api_secret: "change-me-domain-key"
 
-# Servidor. Por defecto: https://localhost:5051
-server_url: "https://localhost:5051"
+# Subdominio de conexión del servidor (tunnel_host). Por defecto: https://localhost:5050
+server_url: "https://localhost:5050"
 
 # Servicios locales que se exponen, host:puerto. Puedes poner varios.
 # Por defecto: 127.0.0.1:8082

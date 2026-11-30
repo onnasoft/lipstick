@@ -20,8 +20,9 @@ import (
 // Config is the client configuration. Values come from the YAML file, and
 // command-line flags override them when given.
 type Config struct {
+	Domain    string   `yaml:"domain"`     // The subdomain this client serves, for example app.example.com
 	APISecret string   `yaml:"api_secret"` // Key of the domain, created with the server admin API
-	ServerURL string   `yaml:"server_url"` // Server manager URL. Always https://
+	ServerURL string   `yaml:"server_url"` // The tunnel host, https://connect.example.com[:port]
 	ProxyPass []string `yaml:"proxy_pass"` // Local services to expose, host:port
 	CAFile    string   `yaml:"ca_file"`    // PEM file with the server certificate or its CA (needed for self-signed servers)
 	// IntranetPort asks the server to reserve this plain-TCP port for the domain,
@@ -46,7 +47,7 @@ type Config struct {
 }
 
 const (
-	defaultServerURL = "https://localhost:5051"
+	defaultServerURL = "https://localhost:5050"
 	defaultProxyPass = "127.0.0.1:8082"
 )
 
@@ -82,7 +83,7 @@ func loadConfig(args []string) (*Config, error) {
 	}
 	defaultConfigPath := filepath.Join(execDir, "config.client.yml")
 
-	var configPath, serverURL, proxyPass, apiSecret, caFile string
+	var configPath, serverURL, proxyPass, apiSecret, caFile, domain string
 	var intranetPort, intranetUDPPort int
 	var udpTarget string
 	var check bool
@@ -90,6 +91,7 @@ func loadConfig(args []string) (*Config, error) {
 	fs.StringVar(&serverURL, "s", "", "Server manager URL, https://host:port (default "+defaultServerURL+")")
 	fs.StringVar(&proxyPass, "p", "", "Local services to expose, host:port, separated by spaces (default "+defaultProxyPass+")")
 	fs.StringVar(&apiSecret, "k", "", "Domain API key")
+	fs.StringVar(&domain, "d", "", "The subdomain this client serves, for example app.example.com")
 	fs.StringVar(&caFile, "ca", "", "PEM file with the server certificate or its CA")
 	fs.BoolVar(&check, "check", false, "Validate the configuration and exit, without connecting")
 	fs.IntVar(&intranetPort, "intranet-port", 0, "Ask the server to reserve this plain-TCP port for the domain (intranet services only)")
@@ -133,6 +135,9 @@ func loadConfig(args []string) (*Config, error) {
 	}
 	if proxyPass != "" {
 		cfg.ProxyPass = strings.Fields(proxyPass)
+	}
+	if domain != "" {
+		cfg.Domain = domain
 	}
 	if apiSecret != "" {
 		cfg.APISecret = apiSecret
@@ -178,6 +183,9 @@ func (c *Config) Validate() error {
 		errs = append(errs, errors.New("intranet_udp_port needs udp_target: the local UDP service the datagrams go to"))
 	}
 
+	if c.Domain == "" {
+		errs = append(errs, errors.New("domain is required: the subdomain this client serves (-d or domain in the YAML file)"))
+	}
 	if c.APISecret == "" {
 		errs = append(errs, errors.New("api_secret is required (-k or api_secret in the YAML file)"))
 	}

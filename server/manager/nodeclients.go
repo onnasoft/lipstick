@@ -10,7 +10,7 @@ import (
 
 // ClusterClient is a tunnel client as another server of the cluster reported it.
 type ClusterClient struct {
-	Node        string    `json:"node" example:"server-a:5051"`
+	Node        string    `json:"node" example:"server-a:5050"`
 	Domain      string    `json:"domain" example:"robot.example.com"`
 	ID          uint64    `json:"id" example:"3"`
 	Address     string    `json:"address" example:"203.0.113.7:51422"`

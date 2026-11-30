@@ -10,9 +10,8 @@ import (
 func validConfig() AppConfig {
 	return AppConfig{
 		AdminSecretKey: "0123456789abcdef",
-		Proxy:          ProxyConfig{Address: ":5050"},
-		Manager:        ManagerConfig{Address: ":5051"},
-		Admin:          AdminConfig{Address: "127.0.0.1:5052"},
+		Proxy:          ProxyConfig{Address: ":5050", TunnelHost: "connect.example.com"},
+		Admin:          AdminConfig{Address: "127.0.0.1:5051"},
 		Database:       DatabaseConfig{Host: "localhost", Port: 5432, User: "u", Database: "d", SSLMode: "disable"},
 		Nats:           NatsConfig{URL: "nats://localhost:4222"},
 		TLS:            TLSConfig{CertificatePath: "certs/server.crt", KeyPath: "certs/server.key"},
@@ -126,7 +125,7 @@ func TestValidateDoesNotRequireAdminKey(t *testing.T) {
 func TestDefaultsIncludeTLSPaths(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yml")
-	os.WriteFile(path, []byte("admin_secret_key: 0123456789abcdef\nproxy:\n  address: \":5050\"\nmanager:\n  address: \":5051\"\nadmin:\n  address: \"127.0.0.1:5052\"\ndatabase:\n  host: localhost\n  port: 5432\n  user: u\n  database: d\n  ssl_mode: disable\nnats:\n  url: nats://localhost:4222\n"), 0o600)
+	os.WriteFile(path, []byte("admin_secret_key: 0123456789abcdef\nproxy:\n  address: \":5050\"\n  tunnel_host: \"connect.example.com\"\nadmin:\n  address: \"127.0.0.1:5051\"\ndatabase:\n  host: localhost\n  port: 5432\n  user: u\n  database: d\n  ssl_mode: disable\nnats:\n  url: nats://localhost:4222\n"), 0o600)
 	defaults := AppConfig{TLS: TLSConfig{CertificatePath: "certs/server.crt", KeyPath: "certs/server.key"}}
 	cfg, err := loadConfigFrom(path, defaults)
 	if err != nil {
@@ -139,7 +138,8 @@ func TestDefaultsIncludeTLSPaths(t *testing.T) {
 
 func TestValidateRejectsDuplicateListeners(t *testing.T) {
 	c := validConfig()
-	c.Manager.Address = ":5050"
+	c.Proxy.Address = "127.0.0.1:5051"
+	c.Admin.Address = "127.0.0.1:5051"
 	if msg := c.Validate().Error(); !strings.Contains(msg, "both use") {
 		t.Fatalf("expected duplicate listener error, got:\n%s", msg)
 	}
@@ -153,5 +153,24 @@ func TestLimitsAreValidated(t *testing.T) {
 	msg := c.Validate().Error()
 	if !strings.Contains(msg, "cannot be negative") || !strings.Contains(msg, "burst of at least 1") {
 		t.Fatalf("limits not validated: %s", msg)
+	}
+}
+
+// The tunnel host is the subdomain tunnel clients connect to: a host name, required.
+func TestTunnelHostIsRequiredAndAHostName(t *testing.T) {
+	for host, bad := range map[string]bool{
+		"":                    true,
+		"10.0.0.5":            true,
+		"-bad.example.com":    true,
+		"under_score.x.com":   true,
+		"connect.example.com": false,
+	} {
+		err := validateTunnelHost(host)
+		if bad && err == nil {
+			t.Errorf("tunnel host %q accepted", host)
+		}
+		if !bad && err != nil {
+			t.Errorf("tunnel host %q rejected: %v", host, err)
+		}
 	}
 }

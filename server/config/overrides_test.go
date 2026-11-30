@@ -10,9 +10,8 @@ import (
 // testDefaults mirrors the program's defaults, so the file can be minimal.
 func testDefaults() AppConfig {
 	return AppConfig{
-		Proxy:    ProxyConfig{Address: ":5050"},
-		Manager:  ManagerConfig{Address: ":5051"},
-		Admin:    AdminConfig{Address: "127.0.0.1:5052"},
+		Proxy:    ProxyConfig{Address: ":5050", TunnelHost: "connect.example.com"},
+		Admin:    AdminConfig{Address: "127.0.0.1:5051"},
 		Database: DatabaseConfig{Host: "localhost", Port: 5432, User: "postgres", Database: "app_db", SSLMode: "disable"},
 		Nats:     NatsConfig{URL: "nats://localhost:4222"},
 		TLS:      TLSConfig{CertificatePath: "certs/server.crt", KeyPath: "certs/server.key"},
