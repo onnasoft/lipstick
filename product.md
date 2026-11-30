@@ -392,9 +392,9 @@ Less urgent: (done since: the "sign out everywhere" action, My account, "Close a
 
 ### Tasks
 
-- [ ] Build release binaries.
-- [ ] Support AMD64.
-- [ ] Support ARM64.
+- [x] Build release binaries. (`.github/workflows/release.yml` builds `lipstickd` and `lipstick` for linux/amd64 and linux/arm64 with `CGO_ENABLED=0`, `-trimpath` and the version from the tag, and publishes the four binaries with `SHA256SUMS`. Checked locally in a clean copy of HEAD: the workflow's build steps and its test-certificate step run as written, with the tag name set; both architectures build for the server and the client, the binaries are ELF x86-64 and ARM aarch64, statically linked, the server carries the tag as its version, `sha256sum -c` passes, and `go vet` and `go test ./... -count=1` pass. Also run on GitHub: a test tag `v0.0.0-ci-test` pushed to origin ran the workflow to success (dependency scan, tests, build and publish), and the release it published had the four binaries and `SHA256SUMS`; the downloaded files pass `sha256sum -c` and the server carries the tag as its version. The tag was removed afterwards.)
+- [x] Support AMD64. (`lipstickd-linux-amd64` and `lipstick-linux-amd64` built and checked as above.)
+- [x] Support ARM64. (`lipstickd-linux-arm64` and `lipstick-linux-arm64` built and checked as above.)
 - [ ] Create installation script.
 - [ ] Create Docker images.
 - [ ] Create official Docker Compose deployment.
