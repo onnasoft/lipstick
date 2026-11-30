@@ -358,8 +358,23 @@ else
 fi
 if [ -n "$root" ]; then set -- "$@" --root "$root"; fi
 
+# server_next_steps says where domains are made. The installer makes none.
+server_next_steps() {
+  cat <<EOF
+
+Lipstick is running on https://$wizard_tunnel_host:$wizard_port.
+
+Create the domain of each client in the admin panel (https://127.0.0.1:5051, from this server).
+The panel then shows the key and the commands that connect the client. From the console:
+  sudo runuser -u lipstick -- /usr/bin/lipstick -c /etc/lipstick/config.yml domain create -name <name>.$wizard_tunnel_host
+EOF
+}
+
 # Not exec: the trap must still remove the temporary directory afterwards.
 rc=0
 (cd "$role_dir" && sh ./install.sh "$@") || rc=$?
 
+if [ "$rc" -eq 0 ] && [ "$role" = server ] && [ -z "$root" ] && [ -n "$wizard_tunnel_host" ]; then
+  server_next_steps
+fi
 exit "$rc"

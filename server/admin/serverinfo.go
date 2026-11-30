@@ -14,12 +14,20 @@ func (a *Admin) SetServerInfo(version string, started time.Time) {
 	a.started = started
 }
 
+// SetConnectInfo records the tunnel host and the public port clients connect to. The panel and the
+// console use them to write the commands a client needs.
+func (a *Admin) SetConnectInfo(tunnelHost string, publicPort int) {
+	a.connect = ConnectInfo{TunnelHost: tunnelHost, Port: publicPort}
+}
+
 // serverInfoView is what the panel shows about this process.
 type serverInfoView struct {
 	Version       string    `json:"version" example:"v0.1.0"`
 	StartedAt     time.Time `json:"startedAt"`
 	UptimeSeconds int64     `json:"uptimeSeconds" example:"3600"`
 	GoVersion     string    `json:"goVersion" example:"go1.26.0"`
+	TunnelHost    string    `json:"tunnelHost" example:"lipstick.example.com"`
+	PublicPort    int       `json:"publicPort" example:"5050"`
 }
 
 // @Summary Server information
@@ -43,6 +51,8 @@ func (r *router) serverInfo(c *gin.Context) {
 		StartedAt:     r.admin.started,
 		UptimeSeconds: int64(time.Since(r.admin.started).Seconds()),
 		GoVersion:     runtime.Version(),
+		TunnelHost:    r.admin.connect.TunnelHost,
+		PublicPort:    r.admin.connect.Port,
 	})
 }
 

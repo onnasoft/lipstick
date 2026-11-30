@@ -91,14 +91,7 @@
         if (!res.ok) { status.textContent = LP.errorText(res, t("The domain could not be created.")); status.className = "msg msg-error"; return; }
         dialog.close();
         LP.notify("ok", t("Domain created"), name.value.trim());
-        if (generated) {
-          LP.dialog({
-            title: t("Client key"),
-            body: [LP.keyBox(t("Key of {domain}", { domain: name.value.trim() }), key.value),
-              h("p", { class: "muted", text: t("Set it in the client with -k, in its configuration file.") })],
-            actions: [h("button", { class: "btn btn-primary", type: "button", text: t("Done"), on: { click: closeDialog } })]
-          });
-        }
+        showConnect(name.value.trim(), key.value);
         onDone();
       });
     });
@@ -432,6 +425,33 @@
       form,
       keyCard(dom, reload)
     ]);
+  }
+
+  // clientInstructions writes what a client needs for a domain. It mirrors admin.ClientInstructions.
+  function clientInstructions(domain, key, info) {
+    var ref = /^v/.test(info.version || "") ? info.version : "main";
+    var server = "https://" + info.tunnelHost + ":" + info.publicPort;
+    return "1. Copy the server certificate to the client machine. It is the CA of this server:\n" +
+      "     /etc/lipstick/certs/server.crt\n\n" +
+      "2. On the client machine, install the client:\n" +
+      "     curl -fsSL https://raw.githubusercontent.com/onnasoft/lipstick/" + ref + "/install.sh | sudo sh -s -- client\n\n" +
+      "3. Register the domain:\n" +
+      "     sudo lipstick-client add -d " + domain + " -k " + key + " -s " + server + " -p 127.0.0.1:8082 -ca /path/to/server.crt\n" +
+      "     lipstick-client list\n";
+  }
+
+  // showConnect shows the key of a new domain and the commands that connect a client with it.
+  function showConnect(domain, key) {
+    LP.api("GET", "/server").then(function (res) {
+      var info = res.ok ? res.data : { version: "", tunnelHost: "", publicPort: 5050 };
+      LP.dialog({
+        title: t("Connect a client to {domain}", { domain: domain }),
+        body: [LP.keyBox(t("Key of {domain}", { domain: domain }), key),
+          h("pre", { class: "font-mono text-[12px] whitespace-pre-wrap break-all", text: clientInstructions(domain, key, info) }),
+          h("p", { class: "muted", text: t("The key is shown only now. Keep it: the client needs it.") })],
+        actions: [h("button", { class: "btn btn-primary", type: "button", text: t("Done"), on: { click: closeDialog } })]
+      });
+    });
   }
 
   function keyCard(dom, reload) {

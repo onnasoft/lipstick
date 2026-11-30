@@ -99,9 +99,6 @@ fi
 
 cat <<MSG
 
-Installed $app. Register a domain the server gave you, for example:
-  sudo $app add -d app.example.com -k KEY -s https://SERVER:5050 -p 127.0.0.1:8082 -ca /path/to/server.crt
-Then check it with:
-  $app list
-  $app logs -d app.example.com
+Installed $app. It takes no domains yet. The admin panel of the server creates each domain and
+shows the command that registers it here, with: sudo $app add ...
 MSG

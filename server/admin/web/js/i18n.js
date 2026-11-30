@@ -254,6 +254,8 @@
     "Its clients are disconnected and its visitor users are removed. This cannot be undone.": "Sus clientes se desconectan y sus usuarios de visitante se borran. No se puede deshacer.",
     "Key changed": "Clave cambiada",
     "Key of {domain}": "Clave de {domain}",
+    "Connect a client to {domain}": "Conectar un cliente a {domain}",
+    "The key is shown only now. Keep it: the client needs it.": "La clave se muestra solo ahora. Guárdala: el cliente la necesita.",
     "Key too short": "Clave demasiado corta",
     "Language": "Idioma",
     "Last 100": "Últimas 100",

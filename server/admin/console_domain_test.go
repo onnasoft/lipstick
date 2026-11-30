@@ -26,7 +26,7 @@ func (f *fakeDomains) AddDomain(d *auth.Domain) error {
 func TestDomainCreatePrintsAKeyOnce(t *testing.T) {
 	store := &fakeDomains{domains: map[string]*auth.Domain{}}
 	var out, errOut bytes.Buffer
-	if code := RunDomainConsole(store, []string{"create", "-name", "app.home.arpa"}, &out, &errOut); code != 0 {
+	if code := RunDomainConsole(store, []string{"create", "-name", "app.home.arpa"}, &out, &errOut, ConnectInfo{TunnelHost: "home.arpa", Port: 5050}, "v0.2.5"); code != 0 {
 		t.Fatalf("create exit %d: %s", code, errOut.String())
 	}
 	d := store.domains["app.home.arpa"]
@@ -38,7 +38,7 @@ func TestDomainCreatePrintsAKeyOnce(t *testing.T) {
 	}
 
 	var again bytes.Buffer
-	if code := RunDomainConsole(store, []string{"create", "-name", "app.home.arpa"}, &again, &errOut); code == 0 {
+	if code := RunDomainConsole(store, []string{"create", "-name", "app.home.arpa"}, &again, &errOut, ConnectInfo{}, ""); code == 0 {
 		t.Fatal("a second create of the same domain succeeded")
 	}
 }
@@ -51,7 +51,7 @@ func TestDomainCreateRefusesBadNames(t *testing.T) {
 		if name != "" {
 			args = append(args, "-name", name)
 		}
-		if code := RunDomainConsole(store, args, &out, &errOut); code == 0 {
+		if code := RunDomainConsole(store, args, &out, &errOut, ConnectInfo{}, ""); code == 0 {
 			t.Errorf("name %q accepted", name)
 		}
 	}

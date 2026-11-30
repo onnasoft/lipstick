@@ -39,6 +39,7 @@ type Admin struct {
 	localNode      string                                               // this server's name in the cluster
 	version        string                                               // the release the binary was built from, see SetServerInfo
 	started        time.Time                                            // when this process started, see SetServerInfo
+	connect        ConnectInfo                                          // where clients connect, see SetConnectInfo
 }
 
 // SetRequestSource sets the function that returns finished requests.

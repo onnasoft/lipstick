@@ -22,7 +22,7 @@ Run it on the machine where the server is installed. It does not need a key.
 
 // RunDomainConsole runs "domain create" from the server console and returns the exit code.
 // The key it prints is the one the client uses with -k. It is shown only here.
-func RunDomainConsole(store DomainStore, args []string, out, errOut io.Writer) int {
+func RunDomainConsole(store DomainStore, args []string, out, errOut io.Writer, info ConnectInfo, version string) int {
 	if len(args) == 0 || args[0] != "create" {
 		fmt.Fprint(errOut, domainConsoleUsage)
 		return 2
@@ -54,6 +54,6 @@ func RunDomainConsole(store DomainStore, args []string, out, errOut io.Writer) i
 		fmt.Fprintln(errOut, "error: cannot add the domain:", err)
 		return 1
 	}
-	fmt.Fprintf(out, "domain: %s\nkey: %s\n", *name, key)
+	fmt.Fprintf(out, "domain: %s\nkey: %s\n\n%s", *name, key, ClientInstructions(*name, key, version, info))
 	return 0
 }

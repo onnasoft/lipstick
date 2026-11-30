@@ -88,7 +88,8 @@ func main() {
 			fmt.Fprintln(os.Stderr, "Error de la clave de cifrado:", err)
 			os.Exit(1)
 		}
-		os.Exit(admin.RunDomainConsole(auth.NewAuthManagerWithDB(conn), flag.Args()[1:], os.Stdout, os.Stderr))
+		os.Exit(admin.RunDomainConsole(auth.NewAuthManagerWithDB(conn), flag.Args()[1:], os.Stdout, os.Stderr,
+			admin.ConnectInfo{TunnelHost: conf.Proxy.TunnelHost, Port: publicPort(conf.Proxy.Address)}, version))
 	}
 
 	// Console commands for admin accounts. They run here, on the server machine,
@@ -179,6 +180,7 @@ func main() {
 	// presence, and the others send it visits only when no ready server holds the domain.
 	manager.SetHealth(func() bool { return len(admin.Unready()) == 0 })
 	admin.SetServerInfo(version, started)
+	admin.SetConnectInfo(conf.Proxy.TunnelHost, publicPort(conf.Proxy.Address))
 	// The state of every server goes to the database, and the admin reads it back from
 	// there, so any server of a cluster answers with the same numbers.
 	hostname, _ := os.Hostname()
@@ -299,4 +301,17 @@ func watchCertificateExpiry(tlsConfig *tls.Config) {
 			check()
 		}
 	}()
+}
+
+// publicPort is the port of a listen address such as ":5050". It is 5050 when the address has none.
+func publicPort(address string) int {
+	_, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return 5050
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil {
+		return 5050
+	}
+	return n
 }
