@@ -834,7 +834,8 @@ sudo sh install.sh server --config /ruta/config.yml                  # última r
 sudo sh install.sh client --config /ruta/config.yml --ca /ruta/ca.pem --version vX.Y.Z
 ```
 
-- `--config` es obligatorio: copia `server/config.yml.example` (o `client/config.yml.example`) y rellénalo. El instalador no genera la configuración.
+- Sin `--config`, el instalador hace las preguntas y escribe el archivo de configuración (la contraseña no se muestra al escribirla). Con `--config`, usa tu archivo; puedes partir de `server/config.yml.example` o `client/config.yml.example`.
+- Sin `--version`, instala la última release.
 - El servidor necesita PostgreSQL y NATS; el instalador no los instala.
 - Arquitecturas: linux amd64 y arm64.
 - `--root DIR` prepara la instalación en un directorio, sin usuario ni servicio, para revisarla antes.

@@ -1,8 +1,10 @@
 #!/bin/sh
 # Installs lipstick from a published release, as a systemd service.
 #
-#   sh install.sh server --config FILE [--version TAG] [--root DIR]
-#   sh install.sh client --config FILE [--ca FILE] [--version TAG] [--root DIR]
+#   sh install.sh server [--config FILE] [--version TAG] [--root DIR]
+#   sh install.sh client [--config FILE] [--ca FILE] [--version TAG] [--root DIR]
+#
+# Without --config, the installer asks the questions and writes the configuration file.
 #
 # What it does:
 #   1. Picks the release (--version, or the latest one) and the binary for this machine
@@ -14,8 +16,8 @@
 #      checks the configuration before it touches the system.
 #
 # Options:
-#   --config FILE   the configuration to install. Required. Copy config.yml.example from
-#                   server/ or client/ and fill in the values. Nothing is generated for you.
+#   --config FILE   the configuration to install. If it is left out, the installer asks
+#                   the questions, writes the file, and installs it.
 #   --ca FILE       client only: PEM file of the server certificate or its CA.
 #   --version TAG   release to install, for example v0.1.0. Default: the latest release.
 #   --root DIR      install under DIR instead of /, with no user, service or start. For
@@ -54,6 +56,169 @@ abspath() {
   esac
 }
 
+# ---- Configuration wizard -------------------------------------------------------------
+# Each question sets `answer`. An empty answer takes the default in brackets.
+
+answer=""
+wizard_out=""
+wizard_ca=""
+
+# restore_echo turns the terminal echo back on, if a hidden answer turned it off.
+restore_echo() {
+  if [ -t 0 ]; then stty echo 2>/dev/null || true; fi
+}
+
+# ask PROMPT DEFAULT
+ask() {
+  if [ -n "$2" ]; then printf '%s [%s]: ' "$1" "$2" >&2; else printf '%s: ' "$1" >&2; fi
+  if ! IFS= read -r answer; then
+    echo >&2
+    die "the wizard needs answers, and the input ended (pass --config to skip it)"
+  fi
+  if [ -z "$answer" ]; then answer=$2; fi
+}
+
+# ask_required PROMPT DEFAULT: asks again until the answer is not empty.
+ask_required() {
+  while :; do
+    ask "$1" "$2"
+    if [ -n "$answer" ]; then return 0; fi
+    echo "  this value is required." >&2
+  done
+}
+
+# ask_secret PROMPT: a hidden answer, asked again until it is not empty.
+ask_secret() {
+  while :; do
+    printf '%s: ' "$1" >&2
+    if [ -t 0 ]; then stty -echo 2>/dev/null || true; fi
+    if ! IFS= read -r answer; then
+      restore_echo; echo >&2
+      die "the wizard needs answers, and the input ended (pass --config to skip it)"
+    fi
+    restore_echo
+    if [ -t 0 ]; then echo >&2; fi
+    if [ -n "$answer" ]; then return 0; fi
+    echo "  this value is required." >&2
+  done
+}
+
+# ask_port PROMPT DEFAULT: a TCP port from 1 to 65535.
+ask_port() {
+  while :; do
+    ask "$1" "$2"
+    case "$answer" in
+      ''|*[!0-9]*) echo "  a port is a number from 1 to 65535." >&2; continue ;;
+    esac
+    if [ "$answer" -ge 1 ] && [ "$answer" -le 65535 ]; then return 0; fi
+    echo "  a port is a number from 1 to 65535." >&2
+  done
+}
+
+# ask_choice PROMPT DEFAULT OPTION...: one of the listed words.
+ask_choice() {
+  prompt=$1; default=$2; shift 2
+  while :; do
+    ask "$prompt" "$default"
+    for opt in "$@"; do
+      if [ "$answer" = "$opt" ]; then return 0; fi
+    done
+    echo "  choose one of: $*" >&2
+  done
+}
+
+# yaml_quote VALUE prints VALUE for a double-quoted YAML string.
+yaml_quote() {
+  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+# ask_output DEFAULT: where to write the file. An existing file needs a yes.
+ask_output() {
+  ask_required "Archivo donde guardar la configuración" "$1"
+  wizard_out=$answer
+  if [ -e "$wizard_out" ]; then
+    ask "$wizard_out ya existe. ¿Sobrescribirlo? (s/N)" "n"
+    case "$answer" in
+      s|S|si|sí|y|Y|yes) ;;
+      *) die "not overwriting $wizard_out" ;;
+    esac
+  fi
+}
+
+# write_config FILE: stdin becomes FILE, readable only by its owner.
+write_config() {
+  (umask 077 && cat > "$1")
+  echo "Configuración escrita en $1." >&2
+}
+
+wizard_server() {
+  echo "Configuración del servidor. Enter acepta el valor entre corchetes." >&2
+  ask_port "Puerto para los visitantes (HTTPS)" 5050; proxy_port=$answer
+  ask_port "Puerto para los clientes del túnel (HTTPS)" 5051; manager_port=$answer
+  ask_required "PostgreSQL: servidor" localhost; db_host=$answer
+  ask_port "PostgreSQL: puerto" 5432; db_port=$answer
+  ask_required "PostgreSQL: usuario" postgres; db_user=$answer
+  ask_secret "PostgreSQL: contraseña"; db_pass=$answer
+  ask_required "PostgreSQL: nombre de la base" lipstick; db_name=$answer
+  ask_choice "PostgreSQL: modo SSL (disable, allow, prefer, require, verify-ca, verify-full)" disable \
+    disable allow prefer require verify-ca verify-full
+  db_ssl=$answer
+  ask_required "NATS: dirección" nats://localhost:4222; nats_url=$answer
+  ask_output ./config.yml
+
+  write_config "$wizard_out" <<EOF
+# Generado por install.sh. Revísalo antes de instalar.
+proxy:
+  address: ":$proxy_port"
+
+manager:
+  address: ":$manager_port"
+
+# La admin API escucha solo en local.
+admin:
+  address: "127.0.0.1:5052"
+
+# Relativas a este archivo: el instalador las deja en /etc/lipstick/certs.
+# Si no existen, el servidor genera un certificado autofirmado al arrancar.
+tls:
+  certificate_path: "certs/server.crt"
+  key_path: "certs/server.key"
+
+database:
+  host: "$(yaml_quote "$db_host")"
+  port: $db_port
+  user: "$(yaml_quote "$db_user")"
+  password: "$(yaml_quote "$db_pass")"
+  database: "$(yaml_quote "$db_name")"
+  ssl_mode: "$db_ssl"
+  backup_dir: backups
+
+nats:
+  url: "$(yaml_quote "$nats_url")"
+
+logging:
+  format: text
+EOF
+}
+
+wizard_client() {
+  echo "Configuración del cliente. Enter acepta el valor entre corchetes." >&2
+  ask_secret "Clave del dominio (api_secret), la que creaste en el panel del servidor"; api_secret=$answer
+  ask_required "Dirección del servidor" https://localhost:5051; server_url=$answer
+  ask_required "Servicio local que expones (host:puerto)" 127.0.0.1:8082; proxy_pass=$answer
+  ask "Certificado CA del servidor (ruta; vacío si el servidor tiene un certificado de una CA pública)" ""
+  wizard_ca=$answer
+  ask_output ./config.yml
+
+  write_config "$wizard_out" <<EOF
+# Generado por install.sh. Revísalo antes de instalar.
+api_secret: "$(yaml_quote "$api_secret")"
+server_url: "$(yaml_quote "$server_url")"
+proxy_pass:
+  - "$(yaml_quote "$proxy_pass")"
+EOF
+}
+
 if [ $# -eq 0 ]; then usage >&2; exit 2; fi
 case "$1" in
   -h|--help) usage; exit 0 ;;
@@ -74,13 +239,6 @@ while [ $# -gt 0 ]; do
 done
 
 if [ "$role" = server ] && [ -n "$ca_src" ]; then die "--ca is for the client only"; fi
-if [ -z "$config_src" ]; then die "--config is required (copy config.yml.example and fill it in)"; fi
-if [ ! -f "$config_src" ]; then die "configuration file not found: $config_src"; fi
-config_src=$(abspath "$config_src")
-if [ -n "$ca_src" ]; then
-  if [ ! -f "$ca_src" ]; then die "CA file not found: $ca_src"; fi
-  ca_src=$(abspath "$ca_src")
-fi
 if [ -n "$root" ]; then
   mkdir -p "$root"
   root=$(cd "$root" && pwd)
@@ -119,6 +277,7 @@ if ! printf '%s\n' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za
   die "not a release tag: $version (expected something like v0.1.0)"
 fi
 
+
 if [ "$role" = server ]; then asset="lipstickd-linux-$arch"; else asset="lipstick-linux-$arch"; fi
 
 tmpdir=$(mktemp -d)
@@ -151,6 +310,25 @@ tar -xzf "$tmpdir/source.tar.gz" -C "$tmpdir/src" --strip-components=1 --no-same
 role_dir="$tmpdir/src/$role"
 if [ ! -f "$role_dir/install.sh" ] || [ ! -f "$role_dir/lipstick-$role.service" ]; then
   die "release $version does not contain $role/install.sh and its service unit"
+fi
+
+# Check the release before asking anything: an installer without --binary builds from
+# source, and the questions would be wasted.
+if ! grep -q -e '--binary)' "$role_dir/install.sh"; then
+  die "release $version has an installer that builds from source, not one that takes --binary. Install from the source tree instead: cd $role && sudo env \"PATH=\$PATH\" sh install.sh --config FILE (needs Go), or use a release published with this installer."
+fi
+
+# Without --config, the wizard asks the questions and writes the file.
+if [ -z "$config_src" ]; then
+  wizard_"$role"
+  config_src=$wizard_out
+  if [ "$role" = client ] && [ -n "$wizard_ca" ]; then ca_src=$wizard_ca; fi
+fi
+if [ ! -f "$config_src" ]; then die "configuration file not found: $config_src"; fi
+config_src=$(abspath "$config_src")
+if [ -n "$ca_src" ]; then
+  if [ ! -f "$ca_src" ]; then die "CA file not found: $ca_src"; fi
+  ca_src=$(abspath "$ca_src")
 fi
 
 set -- --config "$config_src" --binary "$tmpdir/$asset"
