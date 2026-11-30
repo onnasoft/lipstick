@@ -1,10 +1,17 @@
-# Keep secrets and local state out of the build context and the image.
+# Keep secrets, local state and local configuration out of the build context and the image.
+# Patterns match at every depth (**/), because the secrets live in server/ and client/ too.
 .git
-config.yml
-client_key.txt
-certs/
-server/certs/
-*.key
+**/config.yml
+**/client_key.txt
+**/*.key
+**/certs/
+**/backups/
+**/services.yml
+**/*.dump
+deploy/secrets/
 revision.md
 RUN.md
 bin/
+dist/
+graphify-out/
+**/node_modules/

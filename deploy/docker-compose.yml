@@ -1,0 +1,57 @@
+# Despliegue oficial de lipstick con PostgreSQL y NATS.
+#   1. Crea la contraseña de la base: deploy/secrets/db_password.txt (una línea, sin salto final)
+#   2. Pon la misma contraseña en deploy/lipstick/config.yml (database.password)
+#   3. docker compose up -d --build
+# Visitantes: https://<host>:5050   Clientes del túnel: https://<host>:5051
+# Las cuentas de administración se crean con deploy/README.md.
+
+name: lipstick
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lipstick
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lipstick"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  nats:
+    image: nats:2.10-alpine
+    restart: unless-stopped
+
+  lipstick:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        VERSION: "${LIPSTICK_VERSION:-dev}"
+    image: lipstick:${LIPSTICK_VERSION:-dev}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    ports:
+      - "5050:5050"
+      - "5051:5051"
+    volumes:
+      - ./lipstick/config.yml:/etc/lipstick/config.yml:ro
+      - lipstick-state:/var/lib/lipstick
+    restart: unless-stopped
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
+
+volumes:
+  postgres-data:
+  lipstick-state:
