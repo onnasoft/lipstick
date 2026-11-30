@@ -38,6 +38,14 @@ version=""
 root=""
 base_given=0
 
+# Where the answers come from. Run from a file (sh install.sh), they come from stdin. Piped in
+# (curl ... | sh -s -- server), stdin is the script itself, so they come from the terminal.
+if [ -f "$0" ]; then
+  answer_in=/dev/stdin
+else
+  answer_in=/dev/tty
+fi
+
 # usage prints the comment block at the top of this file.
 usage() {
   awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"
@@ -65,15 +73,15 @@ wizard_ca=""
 
 # restore_echo turns the terminal echo back on, if a hidden answer turned it off.
 restore_echo() {
-  if [ -t 0 ]; then stty echo 2>/dev/null || true; fi
+  stty echo <"$answer_in" 2>/dev/null || true
 }
 
 # ask PROMPT DEFAULT
 ask() {
   if [ -n "$2" ]; then printf '%s [%s]: ' "$1" "$2" >&2; else printf '%s: ' "$1" >&2; fi
-  if ! IFS= read -r answer; then
+  if ! IFS= read -r answer <"$answer_in"; then
     echo >&2
-    die "the wizard needs answers, and the input ended (pass --config to skip it)"
+    die "no answers to the questions: run the installer from a terminal, or pass --config"
   fi
   if [ -z "$answer" ]; then answer=$2; fi
 }
@@ -91,13 +99,13 @@ ask_required() {
 ask_secret() {
   while :; do
     printf '%s: ' "$1" >&2
-    if [ -t 0 ]; then stty -echo 2>/dev/null || true; fi
-    if ! IFS= read -r answer; then
+    stty -echo <"$answer_in" 2>/dev/null || true
+    if ! IFS= read -r answer <"$answer_in"; then
       restore_echo; echo >&2
-      die "the wizard needs answers, and the input ended (pass --config to skip it)"
+      die "no answers to the questions: run the installer from a terminal, or pass --config"
     fi
     restore_echo
-    if [ -t 0 ]; then echo >&2; fi
+    echo >&2
     if [ -n "$answer" ]; then return 0; fi
     echo "  this value is required." >&2
   done
