@@ -137,12 +137,13 @@ ask_choice() {
   done
 }
 
-# ask_domain PROMPT DEFAULT: a domain name such as home.arpa or app.home.arpa.
+# ask_domain PROMPT DEFAULT: a domain name such as home.arpa or app.home.arpa, or localhost.
 ask_domain() {
   while :; do
     ask "$1" "$2"
+    if [ "$answer" = localhost ]; then return 0; fi
     if printf '%s\n' "$answer" | grep -Eq '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$'; then return 0; fi
-    echo "  a domain name such as home.arpa or app.home.arpa (lowercase letters, digits and hyphens)." >&2
+    echo "  a domain name such as home.arpa or app.home.arpa, or localhost (lowercase letters, digits and hyphens)." >&2
   done
 }
 
