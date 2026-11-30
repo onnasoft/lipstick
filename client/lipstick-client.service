@@ -6,18 +6,20 @@ Wants=network-online.target
 [Service]
 Type=simple
 # A dedicated user created by install.sh. The client never runs as root.
+WorkingDirectory=/var/lib/lipstick-client
 User=lipstick-client
 Group=lipstick-client
-ExecStart=/usr/bin/lipstick-client -c /etc/lipstick-client/config.yml
+ExecStart=/usr/bin/lipstick-client daemon -r /etc/lipstick-client/domains.json --state /var/lib/lipstick-client
 Restart=on-failure
 RestartSec=5
 UMask=0027
 
-# The configuration and the CA file are read-only for the client.
+# The registry is read-only for the service; its state (per-domain configuration, logs) is written.
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 ReadOnlyPaths=/etc/lipstick-client
+ReadWritePaths=/var/lib/lipstick-client
 
 NoNewPrivileges=true
 CapabilityBoundingSet=

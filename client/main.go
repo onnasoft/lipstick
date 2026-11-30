@@ -18,6 +18,7 @@ import (
 	"github.com/OnnaSoft/lipstick/client/config"
 	"github.com/OnnaSoft/lipstick/client/handlers"
 	"github.com/OnnaSoft/lipstick/client/manager"
+	"github.com/OnnaSoft/lipstick/client/supervisor"
 	"github.com/OnnaSoft/lipstick/client/tlsconf"
 	"github.com/OnnaSoft/lipstick/helper"
 )
@@ -32,6 +33,12 @@ var (
 )
 
 func main() {
+	// add, remove, list, logs and daemon manage the registered domains. Anything else runs one
+	// domain from a configuration file, as before.
+	if len(os.Args) > 1 && supervisor.IsCommand(os.Args[1]) {
+		os.Exit(supervisor.Main(os.Args[1:], os.Stdout, os.Stderr))
+	}
+
 	cfg, err := config.GetConfig()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error de configuración:")
