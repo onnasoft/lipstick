@@ -358,53 +358,8 @@ else
 fi
 if [ -n "$root" ]; then set -- "$@" --root "$root"; fi
 
-# first_domain asks for the first client domain. Empty skips it. Given a name, it creates the
-# domain with a new key on this server and prints the key, once, with the command that registers it
-# on the client machine.
-first_domain() {
-  echo ""
-  echo "Lipstick is running on https://$wizard_tunnel_host:$wizard_port."
-  while :; do
-    ask "Domain for the first client, a subdomain of $wizard_tunnel_host (empty to skip)" ""
-    name=$answer
-    if [ -z "$name" ]; then return 0; fi
-    case "$name" in
-      *."$wizard_tunnel_host")
-        if printf '%s\n' "$name" | grep -Eq '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'; then break; fi ;;
-    esac
-    echo "  the client domain must be a subdomain of $wizard_tunnel_host, such as app.$wizard_tunnel_host." >&2
-  done
-
-  out=$(runuser -u lipstick -- /usr/bin/lipstick -c /etc/lipstick/config.yml domain create -name "$name" 2>&1) || true
-  key=$(printf '%s\n' "$out" | sed -n 's/^key: //p')
-  if [ -z "$key" ]; then
-    printf '%s\n' "$out" >&2
-    echo "The domain was not created. Create it by hand: runuser -u lipstick -- /usr/bin/lipstick -c /etc/lipstick/config.yml domain create -name $name" >&2
-    return 0
-  fi
-  cat <<EOF
-
-Domain $name created. Its key, shown only once:
-  $key
-
-1. Copy the server certificate to the client machine. It is the CA of this server:
-     /etc/lipstick/certs/server.crt
-
-2. On the client machine, install the client:
-     curl -fsSL https://raw.githubusercontent.com/$repo/$version/install.sh | sudo sh -s -- client
-
-3. Register the domain there:
-     sudo lipstick-client add -d $name -k $key -s https://$wizard_tunnel_host:$wizard_port -p 127.0.0.1:8082 -ca /path/to/server.crt
-     lipstick-client list
-
-Make sure the DNS of your network resolves $wizard_tunnel_host and $name to this server.
-EOF
-}
-
 # Not exec: the trap must still remove the temporary directory afterwards.
 rc=0
 (cd "$role_dir" && sh ./install.sh "$@") || rc=$?
-if [ "$rc" -eq 0 ] && [ "$role" = server ] && [ -z "$root" ] && [ -n "$wizard_tunnel_host" ]; then
-  first_domain
-fi
+
 exit "$rc"
