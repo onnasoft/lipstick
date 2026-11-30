@@ -39,6 +39,16 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./...
+      # The tunnel tests read the server certificate from server/certs. The repository does not
+      # ship it (its key is private), so the job makes a test certificate with the same names.
+      - name: Make the test certificate
+        run: |
+          mkdir -p server/certs
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3 \
+            -subj "/O=Lipstick/CN=lipstick-server" \
+            -addext "basicConstraints=critical,CA:TRUE" \
+            -addext "subjectAltName=DNS:localhost,DNS:other.localhost,IP:127.0.0.1,IP:::1" \
+            -keyout server/certs/server.key -out server/certs/server.crt
       - run: go test ./... -count=1
 
   release:
