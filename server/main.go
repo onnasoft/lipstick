@@ -75,6 +75,22 @@ func main() {
 		keyFile = "secret.key"
 	}
 
+	// Console command for domains: creates a domain with a new key and prints the key once.
+	// It runs here, on the server machine, and never opens a network port.
+	if flag.NArg() > 0 && flag.Arg(0) == "domain" {
+		db.Migrate(conf.Database)
+		conn, err := db.GetConnection(conf.Database)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "Error de base de datos:", err)
+			os.Exit(1)
+		}
+		if _, err := auth.LoadSecretKey(conn, keyFile, conf.Cluster != nil); err != nil {
+			fmt.Fprintln(os.Stderr, "Error de la clave de cifrado:", err)
+			os.Exit(1)
+		}
+		os.Exit(admin.RunDomainConsole(auth.NewAuthManagerWithDB(conn), flag.Args()[1:], os.Stdout, os.Stderr))
+	}
+
 	// Console commands for admin accounts. They run here, on the server machine,
 	// and never open a network port.
 	// flag.Args holds what is left after the flags, so "-c file admin create ..." works.

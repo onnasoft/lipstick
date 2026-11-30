@@ -11,7 +11,7 @@ import (
 func TestCertificateNotAfterReadsTheServerCertificate(t *testing.T) {
 	dir := t.TempDir()
 	certPath, keyPath := filepath.Join(dir, "c.crt"), filepath.Join(dir, "c.key")
-	if err := generateSelfSigned(certPath, keyPath); err != nil {
+	if err := generateSelfSigned(certPath, keyPath, nil); err != nil {
 		t.Fatal(err)
 	}
 	cfg := &TLSConfig{CertificatePath: certPath, KeyPath: keyPath}

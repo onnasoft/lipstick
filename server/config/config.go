@@ -50,6 +50,9 @@ type NatsConfig struct {
 type TLSConfig struct {
 	CertificatePath string `yaml:"certificate_path"`
 	KeyPath         string `yaml:"key_path"`
+	// SelfSignedNames are the host names a generated certificate covers, besides localhost:
+	// the tunnel host. It is not read from the file; loading sets it from proxy.tunnel_host.
+	SelfSignedNames []string `yaml:"-"`
 }
 
 type DatabaseConfig struct {
@@ -459,6 +462,8 @@ func loadConfigWith(configPath string, defaultConfig AppConfig, overrides func(*
 	baseDir := filepath.Dir(configPath)
 	defaultConfig.TLS.CertificatePath = resolvePath(baseDir, defaultConfig.TLS.CertificatePath)
 	defaultConfig.TLS.KeyPath = resolvePath(baseDir, defaultConfig.TLS.KeyPath)
+	// A generated certificate must cover the tunnel host, or clients cannot verify it.
+	defaultConfig.TLS.SelfSignedNames = []string{defaultConfig.Proxy.TunnelHost}
 
 	if overrides != nil {
 		overrides(&defaultConfig)

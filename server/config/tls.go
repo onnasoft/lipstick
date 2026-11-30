@@ -43,7 +43,7 @@ func (t *TLSConfig) prepare(generate bool) (*tls.Config, error) {
 	}
 
 	if generate {
-		if err := ensureCertificate(t.CertificatePath, t.KeyPath); err != nil {
+		if err := ensureCertificate(t.CertificatePath, t.KeyPath, t.SelfSignedNames); err != nil {
 			return nil, err
 		}
 	} else {
@@ -71,7 +71,7 @@ func (t *TLSConfig) prepare(generate bool) (*tls.Config, error) {
 	}, nil
 }
 
-func ensureCertificate(certPath, keyPath string) error {
+func ensureCertificate(certPath, keyPath string, names []string) error {
 	certExists, err := fileExists(certPath)
 	if err != nil {
 		return err
@@ -89,7 +89,7 @@ func ensureCertificate(certPath, keyPath string) error {
 	}
 
 	log.Printf("TLS certificate not found, generating a self-signed certificate at %s", certPath)
-	if err := generateSelfSigned(certPath, keyPath); err != nil {
+	if err := generateSelfSigned(certPath, keyPath, names); err != nil {
 		return fmt.Errorf("cannot generate self-signed TLS certificate: %w", err)
 	}
 	return nil
@@ -106,7 +106,7 @@ func fileExists(path string) (bool, error) {
 	return false, fmt.Errorf("cannot access %q: %w", path, err)
 }
 
-func generateSelfSigned(certPath, keyPath string) error {
+func generateSelfSigned(certPath, keyPath string, names []string) error {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return err
@@ -126,7 +126,7 @@ func generateSelfSigned(certPath, keyPath string) error {
 		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 		BasicConstraintsValid: true,
-		DNSNames:              []string{"localhost"},
+		DNSNames:              append([]string{"localhost"}, dnsNames(names)...),
 		IPAddresses:           []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")},
 	}
 
@@ -168,3 +168,14 @@ func CertificateNotAfter(tc *tls.Config) (time.Time, error) {
 
 // ExpiryWarningWindow is how long before expiry the server starts to warn in its log.
 const ExpiryWarningWindow = 30 * 24 * time.Hour
+
+// dnsNames keeps the names that are host names (an empty name or an IP is not a DNS name).
+func dnsNames(names []string) []string {
+	var out []string
+	for _, n := range names {
+		if n != "" && net.ParseIP(n) == nil && n != "localhost" {
+			out = append(out, n)
+		}
+	}
+	return out
+}
