@@ -70,7 +70,6 @@ abspath() {
 answer=""
 wizard_out=""
 wizard_ca=""
-wizard_client_domain=""
 wizard_tunnel_host=""
 wizard_port=""
 
@@ -174,9 +173,9 @@ write_config() {
 wizard_server() {
   echo "Server configuration. Press Enter to accept the default in brackets." >&2
   ask_port "Public port for visitors and tunnel clients (HTTPS)" 5050; proxy_port=$answer
-  ask_domain "Intranet domain of this server (its tunnel will be connect.<domain>)" home.arpa; root_domain=$answer
-  tunnel_host="connect.$root_domain"
-  ask_domain "Domain of the first client (for example app.<domain>)" "app.$root_domain"; client_domain=$answer
+  # The root domain is where the clients connect. It creates no domain by itself: each client
+  # domain is made afterwards, as a subdomain of this one.
+  ask_domain "Root domain of this server, where the clients connect (for example lipstick.intranet)" ""; tunnel_host=$answer
   ask_required "PostgreSQL: host" localhost; db_host=$answer
   ask_port "PostgreSQL: port" 5432; db_port=$answer
   ask_required "PostgreSQL: user" postgres; db_user=$answer
@@ -204,7 +203,6 @@ cluster:
   advertise_address: \"$(yaml_quote "$advertise")\""
   fi
   ask_output ./config.yml
-  wizard_client_domain=$client_domain
   wizard_tunnel_host=$tunnel_host
   wizard_port=$proxy_port
 
@@ -246,7 +244,7 @@ wizard_client() {
   echo "Client configuration. Press Enter to accept the default in brackets." >&2
   ask_domain "Domain this client serves (for example app.home.arpa)" ""; domain=$answer
   ask_secret "Domain key (api_secret), the one you created in the server panel"; api_secret=$answer
-  ask_required "Tunnel of the server (https://connect.<domain>:5050)" https://connect.home.arpa:5050; server_url=$answer
+  ask_required "Server address (https://<root domain>:5050)" ""; server_url=$answer
   ask_required "Local service to expose (host:port)" 127.0.0.1:8082; proxy_pass=$answer
   ask "Server CA certificate (path; leave empty if the server uses a certificate from a public CA)" ""
   wizard_ca=$answer
@@ -377,47 +375,33 @@ set -- --config "$config_src" --binary "$tmpdir/$asset"
 if [ -n "$ca_src" ]; then set -- "$@" --ca "$ca_src"; fi
 if [ -n "$root" ]; then set -- "$@" --root "$root"; fi
 
-# show_client_command creates the first client's domain, with a new key, and prints how to
-# connect a client to this server.
-show_client_command() {
-  echo ""
-  echo "Creating the domain $wizard_client_domain on this server..."
-  out=$(runuser -u lipstick -- /usr/bin/lipstick -c /etc/lipstick/config.yml domain create -name "$wizard_client_domain" 2>&1) || true
-  key=$(printf '%s\n' "$out" | sed -n 's/^key: //p')
-  if [ -z "$key" ]; then
-    echo "The domain was not created. Output of the server:" >&2
-    printf '%s\n' "$out" >&2
-    echo "Create it by hand: runuser -u lipstick -- /usr/bin/lipstick -c /etc/lipstick/config.yml domain create -name $wizard_client_domain" >&2
-    return 0
-  fi
-  # The port is always written: without it the client would use 443.
+# show_next_steps tells the operator what to do after a server install: make a domain for each
+# client, and connect the client. It creates nothing itself.
+show_next_steps() {
   port_part=":$wizard_port"
   cat <<EOF
 
-Lipstick is running. To connect a client:
+Lipstick is running. The clients connect to https://$wizard_tunnel_host$port_part.
 
-  1. Copy the server certificate to the client machine. It is the CA of this server:
+Next steps:
+
+  1. Create a domain for each client, as a subdomain of $wizard_tunnel_host. It prints the key once:
+       sudo runuser -u lipstick -- /usr/bin/lipstick -c /etc/lipstick/config.yml domain create -name <name>.$wizard_tunnel_host
+
+  2. Copy the server certificate to the client machine. It is the CA of this server:
        /etc/lipstick/certs/server.crt
 
-  2. On the client machine, run the installer and answer:
-       curl -fsSL https://raw.githubusercontent.com/$repo/$version/install.sh | sudo sh -s -- client
-       domain:       $wizard_client_domain
-       key:          $key
-       server:       https://$wizard_tunnel_host$port_part
-       CA file:      server.crt (the file from step 1)
+  3. Connect a client. Use the domain and key from step 1:
+       lipstick-client -d <name>.$wizard_tunnel_host -s https://$wizard_tunnel_host$port_part -k <key> -p 127.0.0.1:8082 -ca server.crt
 
-  Or run the client directly, without the installer:
-       lipstick-client -d $wizard_client_domain -s https://$wizard_tunnel_host$port_part -k $key -p 127.0.0.1:8082 -ca server.crt
-
-Intranet DNS: point $wizard_tunnel_host and $wizard_client_domain to this server's address.
-The key is shown only here. Keep it.
+Make sure the DNS of your network resolves $wizard_tunnel_host and the client domains to this server.
 EOF
 }
 
 # Not exec: the trap must still remove the temporary directory afterwards.
 rc=0
 (cd "$role_dir" && sh ./install.sh "$@") || rc=$?
-if [ "$rc" -eq 0 ] && [ "$role" = server ] && [ -z "$root" ] && [ -n "$wizard_client_domain" ]; then
-  show_client_command
+if [ "$rc" -eq 0 ] && [ "$role" = server ] && [ -z "$root" ] && [ -n "$wizard_tunnel_host" ]; then
+  show_next_steps
 fi
 exit "$rc"
