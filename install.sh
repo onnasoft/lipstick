@@ -163,7 +163,25 @@ wizard_server() {
   ask_choice "PostgreSQL: modo SSL (disable, allow, prefer, require, verify-ca, verify-full)" disable \
     disable allow prefer require verify-ca verify-full
   db_ssl=$answer
-  ask_required "NATS: dirección" nats://localhost:4222; nats_url=$answer
+  ask_choice "PostgreSQL: ¿crear la base si no existe? (requiere el permiso CREATEDB) s/n" s s n
+  if [ "$answer" = s ]; then db_create=true; else db_create=false; fi
+  ask_choice "¿Es una instancia única? s = sí (no necesita NATS); n = forma parte de un cluster" s s n
+  single=$answer
+
+  nats_yaml=""
+  cluster_yaml=""
+  if [ "$single" = n ]; then
+    echo "Un cluster necesita NATS con TLS y un token. Todos los servidores usan la misma base y el mismo certificado." >&2
+    ask_required "Dirección de este servidor para los demás (host:puerto)" "" ; advertise=$answer
+    ask_required "NATS: dirección (tls://...)" tls://nats.internal:4222; nats_url=$answer
+    ask_secret "NATS: token de acceso"; nats_token=$answer
+    nats_yaml="nats:
+  url: \"$(yaml_quote "$nats_url")\"
+  token: \"$(yaml_quote "$nats_token")\"
+
+cluster:
+  advertise_address: \"$(yaml_quote "$advertise")\""
+  fi
   ask_output ./config.yml
 
   write_config "$wizard_out" <<EOF
@@ -179,7 +197,8 @@ admin:
   address: "127.0.0.1:5052"
 
 # Relativas a este archivo: el instalador las deja en /etc/lipstick/certs.
-# Si no existen, el servidor genera un certificado autofirmado al arrancar.
+# Si no existen, el servidor genera un certificado autofirmado al arrancar
+# (en un cluster no se genera: hay que copiar el mismo certificado a todos).
 tls:
   certificate_path: "certs/server.crt"
   key_path: "certs/server.key"
@@ -192,9 +211,9 @@ database:
   database: "$(yaml_quote "$db_name")"
   ssl_mode: "$db_ssl"
   backup_dir: backups
+  create: $db_create
 
-nats:
-  url: "$(yaml_quote "$nats_url")"
+$nats_yaml
 
 logging:
   format: text

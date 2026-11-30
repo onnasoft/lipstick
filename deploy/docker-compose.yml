@@ -1,4 +1,5 @@
-# Despliegue oficial de lipstick con PostgreSQL y NATS.
+# Despliegue oficial de lipstick de una sola instancia, con PostgreSQL. NATS no hace falta:
+# solo un cluster lo usa (ver deploy/README.md).
 #   1. Crea la contraseña de la base: deploy/secrets/db_password.txt (una línea, sin salto final)
 #   2. Pon la misma contraseña en deploy/lipstick/config.yml (database.password)
 #   3. docker compose up -d --build
@@ -24,10 +25,6 @@ services:
       retries: 20
     restart: unless-stopped
 
-  nats:
-    image: nats:2.10-alpine
-    restart: unless-stopped
-
   lipstick:
     build:
       context: ..
@@ -38,8 +35,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      nats:
-        condition: service_started
     ports:
       - "5050:5050"
       - "5051:5051"

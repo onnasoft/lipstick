@@ -60,6 +60,9 @@ type DatabaseConfig struct {
 	// BackupDir receives the copy of the database taken before migrations change it.
 	// Empty means "backups", relative to the working directory.
 	BackupDir string `yaml:"backup_dir"`
+	// Create makes the server create the database when it does not exist yet. It connects to
+	// the "postgres" database to do it, so the user needs the CREATEDB permission. Off by default.
+	Create bool `yaml:"create"`
 }
 
 // SecretsConfig says where the key that encrypts client keys and visitor secrets is kept.
@@ -193,8 +196,12 @@ func (c AppConfig) Validate() error {
 		errs = append(errs, fmt.Errorf("database.ssl_mode %q is not valid (use disable, allow, prefer, require, verify-ca or verify-full)", c.Database.SSLMode))
 	}
 
-	if err := validateNatsURL(c.Nats.URL); err != nil {
-		errs = append(errs, fmt.Errorf("nats.url: %w", err))
+	// NATS is used only by a cluster: a single server never opens it, so nats.url is
+	// required only with a cluster block, and a URL given for a single server is checked.
+	if c.Nats.URL != "" || c.Cluster != nil {
+		if err := validateNatsURL(c.Nats.URL); err != nil {
+			errs = append(errs, fmt.Errorf("nats.url: %w", err))
+		}
 	}
 	errs = append(errs, c.Nats.validateAuth(c.Cluster != nil)...)
 
@@ -203,9 +210,6 @@ func (c AppConfig) Validate() error {
 			errs = append(errs, errors.New("cluster.advertise_address is required when cluster is set"))
 		} else if _, port, err := net.SplitHostPort(c.Cluster.AdvertiseAddress); err != nil || port == "" {
 			errs = append(errs, fmt.Errorf("cluster.advertise_address %q must be host:port", c.Cluster.AdvertiseAddress))
-		}
-		if err := validateNatsURL(c.Nats.URL); err != nil {
-			errs = append(errs, errors.New("cluster needs nats.url: servers find each other through NATS"))
 		}
 	}
 
@@ -293,7 +297,7 @@ func (n NatsConfig) validateAuth(cluster bool) []error {
 
 func validateNatsURL(raw string) error {
 	if raw == "" {
-		return errors.New("is required because clients are dispatched through NATS")
+		return errors.New("is required for a cluster, because servers find each other through NATS")
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -357,9 +361,8 @@ func loadConfig() (AppConfig, error) {
 			Database: "app_db",
 			SSLMode:  "disable",
 		},
-		Nats: NatsConfig{
-			URL: "nats://localhost:4222",
-		},
+		// Empty: a single server does not use NATS. A cluster sets nats.url.
+		Nats: NatsConfig{},
 		TLS: TLSConfig{
 			// Relative paths are resolved against the directory of the
 			// configuration file.

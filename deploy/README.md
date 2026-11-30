@@ -1,6 +1,6 @@
 # Despliegue con docker compose
 
-Este directorio levanta un servidor lipstick con su base de datos PostgreSQL y el servidor NATS.
+Este directorio levanta un servidor lipstick con su base de datos PostgreSQL. Es una sola instancia: NATS no hace falta. Para un cluster, ver README.md.
 Es el despliegue oficial de una sola máquina; la imagen se construye desde el `Dockerfile` de la raíz.
 
 ## Primera vez
@@ -16,7 +16,7 @@ Revisa también `database.database` y, si quieres, los puertos.
 
 ```bash
 docker compose up -d --build
-docker compose ps            # lipstick, postgres y nats deben estar Up; postgres, healthy
+docker compose ps            # lipstick y postgres deben estar Up; postgres, healthy
 docker compose logs -f lipstick
 ```
 
@@ -35,7 +35,7 @@ La admin API escucha en `127.0.0.1` dentro del contenedor, así que el panel no 
 | 5050 | Visitantes (HTTPS). Es lo que se publica. |
 | 5051 | Clientes del túnel (HTTPS). |
 
-PostgreSQL y NATS no publican puertos: solo son accesibles desde la red de compose.
+PostgreSQL no publica puertos: solo es accesible desde la red de compose.
 
 ## Datos y copias
 

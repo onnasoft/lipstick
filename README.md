@@ -362,7 +362,7 @@ El operador abre `https://robot-42.example.com:5050/` y llega al panel. Para que
 
 - Go 1.25 o superior, para compilar desde el código fuente.
 - PostgreSQL, con una base de datos a la que el servidor pueda conectarse. El esquema se crea al arrancar.
-- NATS en `nats://localhost:4222` o donde indiques.
+- NATS solo si la instancia forma parte de un cluster (ver `nats` y `cluster` en la referencia).
 - Un certificado y una clave para el servidor. Si no existen, el servidor genera uno autofirmado en `server/certs/`.
 - Docker, si quieres usar la imagen (ver [Despliegue](#despliegue)).
 
@@ -415,6 +415,7 @@ El servidor lee un YAML (`-c`, por defecto `/etc/lipstick/config.yml`). Parte de
 | `database.password` | vacío | Contraseña. |
 | `database.database` | `app_db` | Base de datos. |
 | `database.ssl_mode` | `disable` | `disable`, `allow`, `prefer`, `require`, `verify-ca` o `verify-full`. |
+| `database.create` | `false` | `true` crea la base si no existe, conectándose a la base `postgres`. El usuario necesita el permiso `CREATEDB`. |
 | `nats.url` | `nats://localhost:4222` | Servidor NATS. Obligatorio para el cluster, y debe ser `tls://` con credenciales. |
 | `nats.username` / `nats.password` | vacío | Credenciales de NATS. Van juntas, y nunca por una conexión `nats://` sin TLS. |
 | `nats.token` | vacío | Alternativa a usuario y contraseña. No se combina con ellos. |
@@ -836,7 +837,7 @@ sudo sh install.sh client --config /ruta/config.yml --ca /ruta/ca.pem --version 
 
 - Sin `--config`, el instalador hace las preguntas y escribe el archivo de configuración (la contraseña no se muestra al escribirla). Con `--config`, usa tu archivo; puedes partir de `server/config.yml.example` o `client/config.yml.example`.
 - Sin `--version`, instala la última release.
-- El servidor necesita PostgreSQL y NATS; el instalador no los instala.
+- El servidor necesita PostgreSQL; el instalador no lo instala. NATS solo hace falta para un cluster, y el asistente lo pregunta.
 - Arquitecturas: linux amd64 y arm64.
 - `--root DIR` prepara la instalación en un directorio, sin usuario ni servicio, para revisarla antes.
 - Solo funciona con releases que incluyan estos instaladores. La `v0.1.0` tiene el instalador anterior, que no acepta `--binary`.
@@ -869,9 +870,9 @@ Los servicios corren con un usuario propio (`lipstick` y `lipstick-client`), con
 
 ### Imagen de contenedor y docker compose
 
-Para un despliegue completo (servidor, PostgreSQL y NATS), usa el compose de `deploy/`: ver [deploy/README.md](deploy/README.md).
+Para un despliegue completo (servidor y PostgreSQL), usa el compose de `deploy/`: ver [deploy/README.md](deploy/README.md).
 
-Solo la imagen (necesita una base PostgreSQL y un NATS accesibles desde el contenedor, y la configuración apuntando a ellos):
+Solo la imagen (necesita una base PostgreSQL accesible desde el contenedor, y la configuración apuntando a ella):
 
 ```bash
 docker build -t lipstick .
@@ -884,7 +885,7 @@ La imagen corre como el usuario `65532`, así que el directorio `/srv/lipstick/s
 
 El servidor expone su estado en el listener de administración (por defecto `127.0.0.1:5052`, en HTTPS):
 
-- **`GET /health`** informa del estado de las dependencias (base de datos, NATS). Responde 503 con `degraded` si alguna falla. Es para personas.
+- **`GET /health`** informa del estado de las dependencias (base de datos, y NATS en un cluster). Responde 503 con `degraded` si alguna falla. Es para personas.
 - **`GET /ready`** dice si el servidor debe recibir tráfico nuevo. Responde 503 cuando el servidor está apagándose, todavía no escucha, o una dependencia falla, y nombra la condición (`draining`, `not_listening`, `database`…) sin mostrar textos de error. Un balanceador debe usar este.
 - **`GET /metrics`** exporta métricas en formato Prometheus. Es público, como `/health`: el listener debe quedar en una dirección privada.
 
