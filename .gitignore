@@ -20,3 +20,6 @@ server/backups/
 
 # Local test servers (may hold passwords)
 server/testservices/services.yml
+
+# Release binaries built locally (dist/<version>/)
+dist/

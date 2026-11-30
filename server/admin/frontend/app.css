@@ -61,7 +61,7 @@
   .btn {
     @apply inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .btn-primary { @apply border-accent bg-accent text-accent-ink hover:brightness-105; }
+  .btn-primary { @apply border-accent bg-accent text-accent-ink hover:bg-accent hover:brightness-105; }
   .btn-danger { @apply text-danger hover:bg-danger-soft; }
   .btn-ghost { @apply border-transparent bg-transparent; }
   .btn-sm { @apply px-2.5 py-1 text-[13px]; }
