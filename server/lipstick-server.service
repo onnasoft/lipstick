@@ -9,17 +9,20 @@ Type=simple
 User=lipstick
 Group=lipstick
 ExecStart=/usr/bin/lipstick -c /etc/lipstick/config.yml
+# The working directory holds secret.key and backups/ (relative paths in the server
+# are resolved from it). Without this line systemd uses /, which is read-only here.
+WorkingDirectory=/var/lib/lipstick
 Restart=on-failure
 RestartSec=3
 UMask=0027
 
 # The configuration is read-only for the service. Certificates are generated
-# into /etc/lipstick/certs, the only writable path.
+# into /etc/lipstick/certs, and the state (secret.key, backups/) into /var/lib/lipstick.
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 ReadOnlyPaths=/etc/lipstick/config.yml
-ReadWritePaths=/etc/lipstick/certs
+ReadWritePaths=/etc/lipstick/certs /var/lib/lipstick
 
 # Ports 5050 to 5052 are above 1024, so no capability is needed.
 NoNewPrivileges=true

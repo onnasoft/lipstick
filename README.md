@@ -824,6 +824,24 @@ Los flags reemplazan al archivo. Una clave desconocida es un error.
 
 ## Despliegue
 
+### Instalación desde una release
+
+El instalador de la raíz del repositorio descarga el binario de una release, comprueba su SHA-256 contra `SHA256SUMS` y lo instala como servicio. No hace falta Go ni el código fuente:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/onnasoft/lipstick/main/install.sh   # o desde tu copia del repo
+sudo sh install.sh server --config /ruta/config.yml                  # última release
+sudo sh install.sh client --config /ruta/config.yml --ca /ruta/ca.pem --version vX.Y.Z
+```
+
+- `--config` es obligatorio: copia `server/config.yml.example` (o `client/config.yml.example`) y rellénalo. El instalador no genera la configuración.
+- El servidor necesita PostgreSQL y NATS; el instalador no los instala.
+- Arquitecturas: linux amd64 y arm64.
+- `--root DIR` prepara la instalación en un directorio, sin usuario ni servicio, para revisarla antes.
+- Solo funciona con releases que incluyan estos instaladores. La `v0.1.0` tiene el instalador anterior, que no acepta `--binary`.
+
+Para instalar desde el código fuente, en lugar de la release, usa los instaladores de cada parte (abajo).
+
 ### Servicio de sistema (systemd)
 
 Cada parte tiene su instalador y su desinstalador. Ambos validan la configuración antes de tocar el sistema: si no es válida, no instalan nada.
