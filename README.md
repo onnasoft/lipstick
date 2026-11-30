@@ -848,14 +848,18 @@ Ambos instaladores aceptan `--root DIR` para instalar en un directorio de prueba
 
 Los servicios corren con un usuario propio (`lipstick` y `lipstick-client`), con el sistema de archivos en sólo lectura salvo `/etc/lipstick/certs`.
 
-### Imagen de contenedor
+### Imagen de contenedor y docker compose
+
+Para un despliegue completo (servidor, PostgreSQL y NATS), usa el compose de `deploy/`: ver [deploy/README.md](deploy/README.md).
+
+Solo la imagen (necesita una base PostgreSQL y un NATS accesibles desde el contenedor, y la configuración apuntando a ellos):
 
 ```bash
 docker build -t lipstick .
-docker run -v /srv/lipstick:/etc/lipstick -p 5050:5050 -p 5051:5051 lipstick
+docker run -v /srv/lipstick/state:/var/lib/lipstick -v /srv/lipstick/config.yml:/etc/lipstick/config.yml:ro -p 5050:5050 -p 5051:5051 lipstick
 ```
 
-`/srv/lipstick` debe contener `config.yml`. Si los certificados no existen, se generan en `/srv/lipstick/certs`, así que ese directorio debe ser escribible por el usuario `65532`. La admin API escucha en `127.0.0.1` dentro del contenedor, así que no es accesible desde el host. Para usarla, entra al contenedor o cambia `admin.address` a `0.0.0.0:5052` bajo tu propio control de acceso.
+La imagen corre como el usuario `65532`, así que el directorio `/srv/lipstick/state` debe ser escribible por ese usuario. Dentro de `/var/lib/lipstick` quedan `secret.key`, los certificados y las copias de la base; respáldalos. La admin API escucha en `127.0.0.1` dentro del contenedor, así que no es accesible desde el host.
 
 ## Métricas, readiness y alertas
 

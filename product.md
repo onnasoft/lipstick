@@ -396,8 +396,8 @@ Less urgent: (done since: the "sign out everywhere" action, My account, "Close a
 - [x] Support AMD64. (`lipstickd-linux-amd64` and `lipstick-linux-amd64` built and checked as above.)
 - [x] Support ARM64. (`lipstickd-linux-arm64` and `lipstick-linux-arm64` built and checked as above.)
 - [ ] Create installation script.
-- [ ] Create Docker images.
-- [ ] Create official Docker Compose deployment.
+- [x] Create Docker images. (`Dockerfile`: a Go build stage, then `debian:trixie-slim` with `postgresql-client` (needed by the pre-migration backup, see below), running as uid 65532 with the config and the state in their own directories. Built and run here. Checked: the server starts, applies the migrations, and writes `secret.key` to the state volume, which keeps the same key after a restart; a populated database with a pending migration gets a `pg_dump` copy (the copy is readable with `pg_restore -l`) before the migration runs. Found and fixed while testing: the first version used distroless, which has no `pg_dump`, so an upgrade of a populated database could not start. Not done: publishing the image to a registry.)
+- [x] Create official Docker Compose deployment. (`deploy/docker-compose.yml`, with PostgreSQL 16, NATS and the server, a config template in `deploy/lipstick/config.yml`, and the guide `deploy/README.md`. Run on alternate host ports, since 5050 and 5051 were in use here: the stack starts healthy, the visitor and tunnel ports answer over TLS, the state survives a restart, the database backup and key backup commands in the guide work, and the admin account command reaches its password prompt through a terminal. Not checked: completing an admin account (the authenticator enrollment needs a real app), and an upgrade from an earlier release, which the code path covers but no earlier image exists to test.)
 - [ ] Create guided setup.
 - [ ] Create configuration validation.
 - [ ] Create systemd integration.

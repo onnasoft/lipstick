@@ -23,3 +23,6 @@ server/testservices/services.yml
 
 # Release binaries built locally (dist/<version>/)
 dist/
+
+# Database password for the compose deployment (deploy/README.md)
+deploy/secrets/
