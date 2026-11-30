@@ -1,12 +1,14 @@
 package admin
 
 import (
+	"encoding/base64"
 	"net/http"
 	"time"
 
 	"github.com/OnnaSoft/lipstick/logger"
 	"github.com/OnnaSoft/lipstick/server/auth"
 	"github.com/gin-gonic/gin"
+	"github.com/skip2/go-qrcode"
 )
 
 // Two-factor authentication for superusers. A login in progress answers with a step (see
@@ -19,6 +21,18 @@ type codeBody struct {
 type enrollStartResponse struct {
 	Secret     string `json:"secret" example:"JBSWY3DPEHPK3PXP"`
 	OtpauthURI string `json:"otpauthUri" example:"otpauth://totp/Lipstick:jtorres?secret=JBSWY3DPEHPK3PXP&issuer=Lipstick"`
+	// QRCode is the otpauth address as a PNG image (a data: URL), for an app to scan. Empty if it could not be drawn.
+	QRCode string `json:"qrCode,omitempty" example:"data:image/png;base64,iVBORw0KGgo..."`
+}
+
+// enrollQRCode draws the setup address as a PNG data URL. The secret is also returned as text, so a
+// failure here only means no image.
+func enrollQRCode(uri string) string {
+	png, err := qrcode.Encode(uri, qrcode.Medium, 256)
+	if err != nil {
+		return ""
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)
 }
 
 type enrollConfirmResponse struct {
@@ -130,7 +144,7 @@ func (r *router) startEnrollment(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, errorResponse{Error: "unable to start the setup"})
 		return
 	}
-	c.JSON(http.StatusOK, enrollStartResponse{Secret: secret, OtpauthURI: uri})
+	c.JSON(http.StatusOK, enrollStartResponse{Secret: secret, OtpauthURI: uri, QRCode: enrollQRCode(uri)})
 }
 
 // @Summary Confirm the authenticator setup

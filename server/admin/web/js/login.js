@@ -106,11 +106,20 @@
     var lead = document.createElement("p");
     lead.className = "muted";
     lead.textContent = t("Superuser accounts sign in with a code from an authenticator app. Add this account to the app, then enter the code it shows.");
+    var qrBox = document.createElement("p");
+    qrBox.className = "text-center";
+    var qrImage = document.createElement("img");
+    qrImage.alt = t("QR code for the authenticator app");
+    qrImage.width = 220;
+    qrImage.height = 220;
+    qrImage.className = "mx-auto rounded bg-white p-2";
+    qrBox.appendChild(qrImage);
     var secretLine = document.createElement("code");
     secretLine.className = "block break-all";
     var addressLine = document.createElement("code");
     addressLine.className = "block break-all text-[12px]";
     holder.appendChild(lead);
+    holder.appendChild(qrBox);
     holder.appendChild(label(t("Secret, to type into the app"), secretLine));
     holder.appendChild(label(t("Address, if the app takes one"), addressLine));
     var code = input({ name: "code", autocomplete: "one-time-code", inputmode: "numeric", required: "", maxlength: "6" });
@@ -120,6 +129,11 @@
       if (!res.ok) { err.textContent = res.data.error || t("Could not start the setup."); return; }
       secretLine.textContent = res.data.secret;
       addressLine.textContent = res.data.otpauthUri;
+      if (res.data.qrCode) {
+        qrImage.src = res.data.qrCode;
+      } else {
+        qrBox.remove();
+      }
     });
     box.addEventListener("submit", function (event) {
       event.preventDefault();

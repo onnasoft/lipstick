@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -273,5 +275,22 @@ func TestOperatorIsStillCreatedWithAPassword(t *testing.T) {
 	}
 	if _, has := jsonOf(t, rec)["inviteToken"]; has {
 		t.Fatal("an operator got an invitation")
+	}
+}
+
+// The setup answer carries the address as a PNG image, so an app can scan it. The image is a real PNG.
+func TestEnrollmentAnswerHasAPNGQRCode(t *testing.T) {
+	uri := "otpauth://totp/Lipstick:jtorres?secret=JBSWY3DPEHPK3PXP&issuer=Lipstick"
+	qr := enrollQRCode(uri)
+	const prefix = "data:image/png;base64,"
+	if !strings.HasPrefix(qr, prefix) {
+		t.Fatalf("no PNG data URL: %.40q", qr)
+	}
+	raw, err := base64.StdEncoding.DecodeString(qr[len(prefix):])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(raw, []byte("\x89PNG\r\n\x1a\n")) {
+		t.Fatal("the image is not a PNG")
 	}
 }

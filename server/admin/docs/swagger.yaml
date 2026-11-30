@@ -207,6 +207,11 @@ definitions:
       otpauthUri:
         example: otpauth://totp/Lipstick:jtorres?secret=JBSWY3DPEHPK3PXP&issuer=Lipstick
         type: string
+      qrCode:
+        description: 'QRCode is the otpauth address as a PNG image (a data: URL),
+          for an app to scan. Empty if it could not be drawn.'
+        example: data:image/png;base64,iVBORw0KGgo...
+        type: string
       secret:
         example: JBSWY3DPEHPK3PXP
         type: string

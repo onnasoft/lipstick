@@ -113,6 +113,7 @@
     "IP": "IP",
     "Connected for": "Conectado desde hace",
     "Monthly traffic": "Tráfico del mes",
+    "QR code for the authenticator app": "Código QR para la app autenticadora",
     "Choose the password of your superuser account. Then you will set up the second factor when you sign in.": "Elige la contraseña de tu cuenta de superusuario. Luego configurarás el segundo factor al iniciar sesión.",
     "Accept": "Aceptar",
     "Accept your invitation": "Acepta tu invitación",

@@ -2894,6 +2894,11 @@
                     "type": "string",
                     "example": "otpauth://totp/Lipstick:jtorres?secret=JBSWY3DPEHPK3PXP\u0026issuer=Lipstick"
                 },
+                "qrCode": {
+                    "description": "QRCode is the otpauth address as a PNG image (a data: URL), for an app to scan. Empty if it could not be drawn.",
+                    "type": "string",
+                    "example": "data:image/png;base64,iVBORw0KGgo..."
+                },
                 "secret": {
                     "type": "string",
                     "example": "JBSWY3DPEHPK3PXP"
