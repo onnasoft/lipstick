@@ -113,6 +113,7 @@
         h("div", null, [h("h1", { text: t("Domains") }), h("p", { text: t("Published domains, their clients and their traffic.") })]),
         create
       ]));
+      root.appendChild(keysSection(d.domains));
       root.appendChild(LP.table({
         text: function (r) { return r.name + " " + (index[r.name] ? index[r.name].status : ""); },
         searchPlaceholder: t("Search domain…"),
@@ -441,7 +442,7 @@
   }
 
   // showConnect shows the key of a new domain and the commands that connect a client with it.
-  function showConnect(domain, key) {
+  function showConnect(domain, key, onClose) {
     LP.api("GET", "/server").then(function (res) {
       var info = res.ok ? res.data : { version: "", tunnelHost: "", publicPort: 5050 };
       LP.dialog({
@@ -449,9 +450,51 @@
         body: [LP.keyBox(t("Key of {domain}", { domain: domain }), key),
           h("pre", { class: "font-mono text-[12px] whitespace-pre-wrap break-all", text: clientInstructions(domain, key, info) }),
           h("p", { class: "muted", text: t("The key is shown only now. Keep it: the client needs it.") })],
-        actions: [h("button", { class: "btn btn-primary", type: "button", text: t("Done"), on: { click: closeDialog } })]
+        actions: [h("button", { class: "btn btn-primary", type: "button", text: t("Done"), on: { click: function () { closeDialog(); if (onClose) { onClose(); } } } })]
       });
     });
+  }
+
+  // keysSection lists the client keys: how many there are, the short form of each one, when it was
+  // last used, and a way to revoke it. A domain made before the short form existed shows no hint.
+  function keysSection(domains) {
+    var used = function (r) { return r.lastConnectedAt ? new Date(r.lastConnectedAt).toLocaleString() : t("never"); };
+    var revokeOf = function (r) {
+      var button = h("button", { class: "btn btn-sm btn-danger", type: "button", text: t("Revoke key") });
+      button.addEventListener("click", function () {
+        LP.confirm({
+          title: t("Revoke the client key of {domain}?", { domain: r.name }),
+          text: t("The client is disconnected and cannot connect until you set a new key."),
+          confirmLabel: t("Revoke key"),
+          danger: true,
+          typeToConfirm: r.name
+        }).then(function (ok) {
+          if (!ok) { return; }
+          LP.api("POST", "/domains/" + encodeURIComponent(r.name) + "/key/revoke").then(function (res) {
+            if (res.ok) { LP.notify("ok", t("Key revoked"), r.name); window.location.reload(); }
+            else { LP.notify("error", t("Could not revoke the key"), LP.errorText(res)); }
+          });
+        });
+      });
+      return h("div", { class: "actions" }, [button]);
+    };
+    var wrap = h("div", { class: "mb-6" }, [
+      h("h2", { class: "text-[15px] font-semibold", text: t("Client keys: {n}", { n: domains.length }) }),
+      h("p", { class: "muted text-[13px]", text: t("Each domain has one key. Only its first and last characters are shown.") })
+    ]);
+    wrap.appendChild(LP.table({
+      text: function (r) { return r.name + " " + (r.keyHint || ""); },
+      searchPlaceholder: t("Search key…"),
+      emptyText: t("No client keys yet."),
+      rows: domains,
+      columns: [
+        { label: t("Domain"), render: function (r) { return h("span", { class: "cell-strong", text: r.name }); } },
+        { label: t("Key"), render: function (r) { return h("code", { class: "font-mono", text: r.keyHint || "—" }); } },
+        { label: t("Last used"), render: function (r) { return h("span", { text: used(r) }); } },
+        { label: "", render: revokeOf }
+      ]
+    }));
+    return wrap;
   }
 
   function keyCard(dom, reload) {
@@ -472,11 +515,7 @@
         LP.api("PATCH", "/domains/" + encodeURIComponent(dom.name), { apiKey: value }).then(function (res) {
           if (!res.ok) { LP.notify("error", t("Could not change the key"), LP.errorText(res)); return; }
           key.value = "";
-          LP.dialog({
-            title: t("Key changed"),
-            body: [LP.keyBox(t("New key of {domain}", { domain: dom.name }), value)],
-            actions: [h("button", { class: "btn btn-primary", type: "button", text: t("Done"), on: { click: function () { closeDialog(); reload(); } } })]
-          });
+          showConnect(dom.name, value, reload);
         });
       });
     });

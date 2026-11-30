@@ -132,6 +132,9 @@ type domainView struct {
 	// connection. LastClientIP is the address it connected from.
 	LastConnectedAt *time.Time `json:"lastConnectedAt"`
 	LastClientIP    string     `json:"lastClientIp"`
+	// KeyHint is the short form of the domain's key (first and last four characters), stored when
+	// the key was set. Empty when there is no key, or when it was set before hints existed.
+	KeyHint string `json:"keyHint" example:"a1b2…9f8e"`
 }
 
 func toDomainView(d *auth.Domain) domainView {
@@ -147,6 +150,7 @@ func toDomainView(d *auth.Domain) domainView {
 		Disabled:                 d.Disabled,
 		LastConnectedAt:          d.LastConnectedAt,
 		LastClientIP:             d.LastClientIP,
+		KeyHint:                  d.KeyHint,
 	}
 }
 

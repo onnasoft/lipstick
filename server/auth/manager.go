@@ -13,6 +13,7 @@ type Domain struct {
 	ID                       uint   `json:"id"`
 	Name                     string `json:"name"`
 	ApiKey                   string `json:"apiKey"`
+	KeyHint                  string `json:"keyHint"` // the short form of ApiKey, see KeyHint
 	AllowMultipleConnections bool   `json:"allowMultipleConnections"`
 	Passthrough              bool   `json:"passthrough"`
 	AuthLatched              bool   `json:"authLatched"`

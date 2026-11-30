@@ -102,6 +102,7 @@ func (p *PostgresAuthManager) GetDomains() ([]*Domain, error) {
 				ID:                       domain.ID,
 				Name:                     domain.Name,
 				ApiKey:                   key,
+				KeyHint:                  domain.KeyHint,
 				AllowMultipleConnections: domain.AllowMultipleConnections,
 				Passthrough:              domain.Passthrough,
 				AuthLatched:              domain.AuthLatched,
@@ -140,6 +141,7 @@ func (p *PostgresAuthManager) GetDomain(domain string) (*Domain, error) {
 			ID:                       result.ID,
 			Name:                     result.Name,
 			ApiKey:                   key,
+			KeyHint:                  result.KeyHint,
 			AllowMultipleConnections: result.AllowMultipleConnections,
 			Passthrough:              result.Passthrough,
 			AuthLatched:              result.AuthLatched,
@@ -162,9 +164,11 @@ func (p *PostgresAuthManager) AddDomain(domain *Domain) error {
 	if err != nil {
 		return err
 	}
+	domain.KeyHint = KeyHint(domain.ApiKey)
 	tx := p.db.Create(&db.Domain{
 		Name:                     domain.Name,
 		ApiKey:                   sealed,
+		KeyHint:                  domain.KeyHint,
 		AllowMultipleConnections: domain.AllowMultipleConnections,
 		Passthrough:              domain.Passthrough,
 		AllowedCIDRs:             domain.AllowedCIDRs,
@@ -184,9 +188,11 @@ func (p *PostgresAuthManager) UpdateDomain(domain *Domain) error {
 	if err != nil {
 		return err
 	}
+	domain.KeyHint = KeyHint(domain.ApiKey)
 	tx := p.db.Model(&db.Domain{}).Where("id = ?", domain.ID).Updates(map[string]interface{}{
 		"name":                       domain.Name,
 		"api_key":                    sealed,
+		"key_hint":                   domain.KeyHint,
 		"allow_multiple_connections": domain.AllowMultipleConnections,
 		"passthrough":                domain.Passthrough,
 		"auth_latched":               domain.AuthLatched,

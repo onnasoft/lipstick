@@ -37,6 +37,13 @@ var migrations = []migration{
 	{7, "one traffic row per domain and day, shared by every server", dailyConsumptionUnique},
 	{8, "accepted signed visitor requests are kept in the database, shared by every server", visitorNoncesTable},
 	{9, "two-factor authentication for superusers: secrets, recovery codes, invitations, session scope", twoFactorSchema},
+	{10, "the short form of each client key, shown by the panel", keyHintColumn},
+}
+
+// keyHintColumn adds the column that keeps the short form of a client key. AutoMigrate only adds
+// what is missing, so it is safe to run again.
+func keyHintColumn(tx *gorm.DB) error {
+	return tx.AutoMigrate(&Domain{})
 }
 
 // backupFunc takes a copy of the database before schema changes are applied to a database that

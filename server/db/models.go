@@ -3,9 +3,12 @@ package db
 import "time"
 
 type Domain struct {
-	ID                       uint   `gorm:"primary_key"`
-	Name                     string `gorm:"unique;not null"`
-	ApiKey                   string `gorm:"not null"`
+	ID     uint   `gorm:"primary_key"`
+	Name   string `gorm:"unique;not null"`
+	ApiKey string `gorm:"not null"`
+	// KeyHint is the short form of the key the panel shows (first and last characters). It is
+	// written when the key is set, so the key itself never has to be read back to show it.
+	KeyHint                  string `gorm:"not null;default:''"`
 	AllowMultipleConnections bool   `gorm:"not null"`
 	// Passthrough makes the proxy forward this domain's TLS without ending it. The
 	// service behind the client must hold a certificate for the domain.
