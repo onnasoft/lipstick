@@ -53,15 +53,21 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # One build per architecture: linux/amd64 and linux/arm64, each named with its architecture.
       - name: Build the server and the client
         run: |
-          CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=${GITHUB_REF_NAME}" -o dist/lipstickd ./server
-          CGO_ENABLED=0 go build -trimpath -o dist/lipstick ./client
-          (cd dist && sha256sum lipstickd lipstick > SHA256SUMS)
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=${GITHUB_REF_NAME}" -o dist/lipstickd-linux-$arch ./server
+            GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath -o dist/lipstick-linux-$arch ./client
+          done
+          (cd dist && sha256sum lipstickd-linux-* lipstick-linux-* > SHA256SUMS)
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/lipstickd
-            dist/lipstick
+            dist/lipstickd-linux-amd64
+            dist/lipstickd-linux-arm64
+            dist/lipstick-linux-amd64
+            dist/lipstick-linux-arm64
             dist/SHA256SUMS
