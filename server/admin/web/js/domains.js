@@ -500,7 +500,21 @@
   function keyCard(dom, reload) {
     var key = h("input", { class: "input font-mono", autocomplete: "off", placeholder: t("new client key") });
     var gen = h("button", { class: "btn", type: "button", text: t("Generate") });
-    gen.addEventListener("click", function () { key.value = LP.randomKey(); });
+    // The preview shows the commands for the key typed or generated here. It is not saved until
+    // Change key is confirmed, so the note under it says so.
+    var info = null;
+    var preview = h("div", { class: "mt-3 hidden" }, [
+      h("p", { class: "muted mb-1 text-[13px]", text: t("The client uses this key after you save it with Change key.") }),
+      h("pre", { class: "font-mono text-[12px] whitespace-pre-wrap break-all", name: "preview" })
+    ]);
+    var showPreview = function () {
+      var text = (info && key.value.length >= 32) ? clientInstructions(dom.name, key.value, info) : "";
+      preview.classList.toggle("hidden", text === "");
+      preview.querySelector("pre").textContent = text;
+    };
+    LP.api("GET", "/server").then(function (res) { if (res.ok) { info = res.data; showPreview(); } });
+    key.addEventListener("input", showPreview);
+    gen.addEventListener("click", function () { key.value = LP.randomKey(); showPreview(); });
     var change = h("button", { class: "btn", type: "button", text: t("Change key") });
     change.addEventListener("click", function () {
       if (key.value.length < 32) { LP.notify("error", t("Key too short"), t("Use at least 32 characters.")); return; }
@@ -538,7 +552,8 @@
     return h("div", { class: "section mt-2 border-t border-line pt-4" }, [
       h("h2", { class: "mb-1", text: t("Client key") }),
       h("p", { class: "muted mb-3 text-[13px]", text: t("Changing it disconnects the client until it uses the new key.") }),
-      h("div", { class: "flex flex-wrap gap-2" }, [key, gen, change, revoke])
+      h("div", { class: "flex flex-wrap gap-2" }, [key, gen, change, revoke]),
+      preview
     ]);
   }
 

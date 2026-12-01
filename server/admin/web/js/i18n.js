@@ -263,6 +263,7 @@
     "Key": "Clave",
     "The client is disconnected and cannot connect until you set a new key.": "El cliente se desconecta y no puede conectarse hasta que pongas una clave nueva.",
     "The key is shown only now. Keep it: the client needs it.": "La clave se muestra solo ahora. Guárdala: el cliente la necesita.",
+    "The client uses this key after you save it with Change key.": "El cliente usa esta clave después de que la guardes con Cambiar clave.",
     "Key too short": "Clave demasiado corta",
     "Language": "Idioma",
     "Last 100": "Últimas 100",
