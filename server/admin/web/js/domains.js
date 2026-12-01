@@ -433,12 +433,11 @@
   function clientInstructions(domain, key, info) {
     var ref = /^v/.test(info.version || "") ? info.version : "main";
     var server = "https://" + info.tunnelHost + ":" + info.publicPort;
-    return "1. Copy the server certificate to the client machine. It is the CA of this server:\n" +
-      "     /etc/lipstick/certs/server.crt\n\n" +
-      "2. On the client machine, install the client:\n" +
+    return "1. On the client machine, install the client:\n" +
       "     curl -fsSL https://raw.githubusercontent.com/onnasoft/lipstick/" + ref + "/install.sh | sudo sh -s -- client\n\n" +
-      "3. Register the domain:\n" +
-      "     sudo lipstick-client add -d " + domain + " -k " + key + " -s " + server + " -p 127.0.0.1:8082 -ca /path/to/server.crt\n" +
+      "2. Register the domain. The client shows the fingerprint of the server's certificate and asks\n" +
+      "   you to accept it. Check it against /etc/lipstick/certs/server.crt on this server first:\n" +
+      "     sudo lipstick-client add -d " + domain + " -k " + key + " -s " + server + " -p 127.0.0.1:8082\n" +
       "     lipstick-client list\n";
   }
 

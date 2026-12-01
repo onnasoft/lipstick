@@ -1,7 +1,10 @@
 // Package tlsconf holds the trust policy for every TLS connection the client
 // makes: to the lipstick server, and to a local service that is exposed over
 // TLS. Certificates are always verified against the system roots, or against
-// the CA file given with -ca. There is no option to skip verification.
+// the CA file given with -ca or saved when the domain was added. There is no
+// option to skip verification. The only connection that reads a certificate
+// without checking it is the first contact of "lipstick-client add", which
+// shows the certificate and asks the operator to accept it.
 package tlsconf
 
 import (

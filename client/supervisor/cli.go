@@ -61,14 +61,14 @@ func Main(args []string, out, errOut io.Writer) int {
 			domain = fs.String("d", "", "the domain to register, for example app.example.com")
 			key    = fs.String("k", "", "the domain key the server gave it")
 			server = fs.String("s", "", "the server's tunnel URL, https://host:port")
-			ca     = fs.String("ca", "", "absolute path of the server's CA certificate (for a self-signed server)")
+			ca     = fs.String("ca", "", "absolute path of the server's CA certificate. Without it, the certificate is shown and you are asked to accept it")
 			proxy  stringList
 		)
 		fs.Var(&proxy, "p", "local service to expose, host:port (repeat for more)")
 		if err := fs.Parse(rest); err != nil {
 			return 2
 		}
-		return add(*registry, Entry{Domain: *domain, APISecret: *key, ServerURL: *server, ProxyPass: proxy, CAFile: *ca}, out, errOut)
+		return add(*registry, Entry{Domain: *domain, APISecret: *key, ServerURL: *server, ProxyPass: proxy, CAFile: *ca}, os.Stdin, out, errOut)
 
 	case "remove":
 		domain := fs.String("d", "", "the domain to unregister")
@@ -97,6 +97,7 @@ func Main(args []string, out, errOut io.Writer) int {
 func usage(w io.Writer) int {
 	fmt.Fprint(w, `usage:
   lipstick-client add -d DOMAIN -k KEY -s https://SERVER:PORT -p HOST:PORT [-p ...] [-ca /abs/server.crt]
+                                       (without -ca: shows the server's certificate and asks to accept it)
   lipstick-client remove -d DOMAIN
   lipstick-client list
   lipstick-client logs -d DOMAIN [-n 50]
@@ -108,7 +109,7 @@ Add and remove need root: they change the registry (`+DefaultRegistry+`).
 	return 2
 }
 
-func add(registry string, e Entry, out, errOut io.Writer) int {
+func add(registry string, e Entry, in io.Reader, out, errOut io.Writer) int {
 	if err := e.Validate(); err != nil {
 		fmt.Fprintln(errOut, "error:", err)
 		return 2
@@ -121,6 +122,15 @@ func add(registry string, e Entry, out, errOut io.Writer) int {
 	if find(entries, e.Domain) >= 0 {
 		fmt.Fprintf(errOut, "error: %s is already registered. Remove it first: lipstick-client remove -d %s\n", e.Domain, e.Domain)
 		return 1
+	}
+	if e.CAFile == "" {
+		// First contact with this server: its certificate is trusted only after the operator accepts it.
+		path, err := trustServerCertificate(e.ServerURL, e.Domain, filepath.Dir(registry), in, out)
+		if err != nil {
+			fmt.Fprintln(errOut, "error:", err)
+			return 1
+		}
+		e.CAFile = path
 	}
 	if err := Save(registry, append(entries, e)); err != nil {
 		fmt.Fprintln(errOut, "error: cannot write the registry (run as root?):", err)

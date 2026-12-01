@@ -786,7 +786,7 @@ Al arrancar, el servidor avisa cada vez que reserva un puerto sin TLS.
 -s   URL del túnel del servidor (su proxy.tunnel_host y puerto). Debe empezar por https://. Por defecto https://localhost:5050
 -p   servicios locales a exponer, host:puerto, separados por espacios. Por defecto 127.0.0.1:8082
 -k   clave del dominio (la que creaste en la admin API)
--ca  archivo PEM con el certificado del servidor o de su CA (necesario con certificado autofirmado)
+-ca  archivo PEM con el certificado del servidor o de su CA. Sin `-ca`, `add` muestra el certificado del servidor con su huella SHA-256 y pide confirmar; si aceptas, lo guarda en `/etc/lipstick-client/ca-DOMINIO.pem` y lo usa en adelante
 -c   archivo de configuración. Por defecto config.client.yml junto al binario
 -intranet-port  puerto sin TLS que pides reservar en el servidor, dentro de su política (solo para servicios de la intranet)
 ```
@@ -807,7 +807,7 @@ Los flags reemplazan al archivo. Una clave desconocida es un error.
 
 ### Comportamiento
 
-- El cliente siempre verifica el certificado del servidor. No hay forma de desactivarlo.
+- El cliente siempre verifica el certificado del servidor. No hay forma de desactivarlo. La única excepción es la primera vez que añades un dominio sin `-ca`: el cliente lee el certificado que presenta el servidor, lo muestra y pide que lo aceptes. Hasta que compares la huella con la del servidor, quien responda en esa dirección podría presentar otro certificado; por eso conviene comprobarla, o usar `-ca` con un archivo que ya tengas.
 - Si el servidor rechaza la conexión (por ejemplo, con una clave incorrecta), el cliente muestra el código de estado y reintenta con espera creciente.
 - `tcp://` y `http://` hacia el servicio local son TCP plano. `https://` verifica el certificado del servicio local.
 

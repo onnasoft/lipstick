@@ -19,14 +19,12 @@ func ClientInstructions(domain, key, version string, info ConnectInfo) string {
 		ref = version
 	}
 	server := fmt.Sprintf("https://%s:%d", info.TunnelHost, info.Port)
-	return fmt.Sprintf(`1. Copy the server certificate to the client machine. It is the CA of this server:
-     /etc/lipstick/certs/server.crt
-
-2. On the client machine, install the client:
+	return fmt.Sprintf(`1. On the client machine, install the client:
      curl -fsSL https://raw.githubusercontent.com/onnasoft/lipstick/%s/install.sh | sudo sh -s -- client
 
-3. Register the domain:
-     sudo lipstick-client add -d %s -k %s -s %s -p 127.0.0.1:8082 -ca /path/to/server.crt
+2. Register the domain. The client shows the fingerprint of the server's certificate and asks
+   you to accept it. Check it against /etc/lipstick/certs/server.crt on this server first:
+     sudo lipstick-client add -d %s -k %s -s %s -p 127.0.0.1:8082
      lipstick-client list
 `, ref, domain, key, server)
 }
