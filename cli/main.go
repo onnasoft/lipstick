@@ -60,5 +60,15 @@ func main() {
 		fmt.Fprintln(os.Stderr, "Error de base de datos:", err)
 		os.Exit(1)
 	}
+	// The stored secrets of the accounts (the authenticator) are encrypted with this key, the
+	// same one the server uses. It is read from the working directory, as the server does.
+	keyFile := conf.Secrets.KeyFile
+	if keyFile == "" {
+		keyFile = "secret.key"
+	}
+	if _, err := auth.LoadSecretKey(conn, keyFile, conf.Cluster != nil); err != nil {
+		fmt.Fprintln(os.Stderr, "Error de la clave de cifrado:", err)
+		os.Exit(1)
+	}
 	os.Exit(admin.RunConsole(auth.NewAdminStore(conn), args[1:], admin.ReadTerminalPassword, os.Stdout, os.Stderr))
 }
