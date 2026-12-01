@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/OnnaSoft/lipstick/server/auth"
+	"github.com/skip2/go-qrcode"
 	"golang.org/x/term"
 )
 
@@ -171,6 +172,41 @@ func ReadTerminalPassword(prompt string) (string, error) {
 	return string(raw), err
 }
 
+// printQR draws the otpauth address as a QR code made of text characters, two rows per line, so an
+// authenticator app can scan it from the terminal. It has the usual quiet zone around the code.
+func printQR(out io.Writer, content string) error {
+	code, err := qrcode.New(content, qrcode.Medium)
+	if err != nil {
+		return err
+	}
+	const quiet = 2
+	modules := code.Bitmap()
+	size := len(modules) + 2*quiet
+	dark := func(x, y int) bool {
+		x -= quiet
+		y -= quiet
+		return y >= 0 && y < len(modules) && x >= 0 && x < len(modules[y]) && modules[y][x]
+	}
+	for y := 0; y < size; y += 2 {
+		var line strings.Builder
+		for x := 0; x < size; x++ {
+			top, bottom := dark(x, y), dark(x, y+1)
+			switch {
+			case top && bottom:
+				line.WriteString("█")
+			case top:
+				line.WriteString("▀")
+			case bottom:
+				line.WriteString("▄")
+			default:
+				line.WriteString(" ")
+			}
+		}
+		fmt.Fprintln(out, line.String())
+	}
+	return nil
+}
+
 // enrollInConsole sets up the authenticator of a superuser in the terminal. The secret is shown, the
 // app's first code confirms it, and the recovery codes are shown once. It allows a few tries.
 func enrollInConsole(store consoleStore, username string, readPassword func(string) (string, error), out, errOut io.Writer) error {
@@ -181,6 +217,9 @@ func enrollInConsole(store consoleStore, username string, readPassword func(stri
 	fmt.Fprintln(out, "Two-factor authentication. Add the account to an authenticator app:")
 	fmt.Fprintf(out, "  secret: %s\n", secret)
 	fmt.Fprintf(out, "  address: %s\n", uri)
+	if err := printQR(out, uri); err != nil {
+		fmt.Fprintln(errOut, "the QR code could not be drawn; use the secret or the address above:", err)
+	}
 	fmt.Fprintln(out, "Enter the 6-digit code the app shows. The account is created only when it is confirmed.")
 	for attempt := 1; attempt <= consoleCodeAttempts; attempt++ {
 		code, err := readPassword("Code: ")
