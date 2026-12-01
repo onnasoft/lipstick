@@ -81,3 +81,4 @@ jobs:
             dist/lipstick-linux-amd64
             dist/lipstick-linux-arm64
             dist/SHA256SUMS
+            install.sh
