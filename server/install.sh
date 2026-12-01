@@ -92,7 +92,13 @@ install -d -m 0750 "$conf_dir/certs"
 # The state directory is the service's working directory: secret.key and backups/ go here.
 install -d -m 0750 "$state_dir"
 # The configuration holds secrets: readable by root and the service user only.
-install -m 0640 "$config_src" "$conf_dir/config.yml"
+# When the configuration is already the installed one, there is nothing to copy (install would
+# refuse a file onto itself).
+if [ "$config_src" != "$conf_dir/config.yml" ]; then
+  install -m 0640 "$config_src" "$conf_dir/config.yml"
+else
+  chmod 0640 "$conf_dir/config.yml"
+fi
 install -D -m 0644 "$unit.service" "${root}/etc/systemd/system/$unit.service"
 
 if [ "$staging" -eq 0 ]; then

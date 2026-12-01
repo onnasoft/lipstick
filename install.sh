@@ -332,10 +332,17 @@ if ! grep -q -e '--binary)' "$role_dir/install.sh"; then
 fi
 
 if [ "$role" = server ]; then
-  # Without --config, the wizard asks the questions and keeps the file in $tmpdir.
+  # Without --config, an existing configuration is installed again as it is. Otherwise the
+  # wizard asks the questions and keeps the file in $tmpdir.
   if [ -z "$config_src" ]; then
-    wizard_server
-    config_src=$wizard_out
+    existing="${root}/etc/lipstick/config.yml"
+    if [ -f "$existing" ]; then
+      echo "Using the configuration already in $existing." >&2
+      config_src=$existing
+    else
+      wizard_server
+      config_src=$wizard_out
+    fi
   fi
   if [ ! -f "$config_src" ]; then die "configuration file not found: $config_src"; fi
   config_src=$(abspath "$config_src")
