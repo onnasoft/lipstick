@@ -138,8 +138,8 @@ anotamos).
 **Secreto de un usuario visitante.** `POST /domains/{nombre}/visitor-users/{usuario}/rotate`
 devuelve el secreto nuevo una sola vez. Entréguelo a quien usa ese usuario.
 
-**Cuenta de administrador.** Cree la nueva con `lipstick-server admin create`, compruebe que entra y
-desactive la antigua con `lipstick-server admin disable -username NOMBRE`, que además cierra sus
+**Cuenta de administrador.** Cree la nueva con `lipstick admin create`, compruebe que entra y
+desactive la antigua con `lipstick admin disable -username NOMBRE`, que además cierra sus
 sesiones.
 
 **Clave de cifrado (`secret.key`). No hay procedimiento de rotación.** El servidor carga la clave y

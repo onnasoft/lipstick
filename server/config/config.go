@@ -79,7 +79,7 @@ type SecretsConfig struct {
 
 type AppConfig struct {
 	// AdminSecretKey is no longer used: admin accounts are created from the console
-	// (lipstick-server admin create). It is still accepted so existing files load; the
+	// (lipstick admin create). It is still accepted so existing files load; the
 	// server warns about it.
 	AdminSecretKey string `yaml:"admin_secret_key"`
 	// Debug turns on debug logging, a larger database pool and the pprof endpoint on :6060.

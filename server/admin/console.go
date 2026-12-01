@@ -26,7 +26,7 @@ type consoleStore interface {
 	DeleteUnenrolledAdminUser(username string) error
 }
 
-const consoleUsage = `Usage: lipstick-server admin <command> [flags]
+const consoleUsage = `Usage: lipstick admin <command> [flags]
 
 Commands:
   create          -username NAME [-role superuser|operator] create an admin account; a superuser
@@ -122,7 +122,7 @@ func listAccounts(store consoleStore, out, errOut io.Writer) int {
 		return 1
 	}
 	if len(users) == 0 {
-		fmt.Fprintln(out, "no admin accounts; create one with: lipstick-server admin create -username NAME")
+		fmt.Fprintln(out, "no admin accounts; create one with: lipstick admin create -username NAME")
 		return 0
 	}
 	w := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)

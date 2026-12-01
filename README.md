@@ -403,7 +403,7 @@ El servidor lee un YAML (`-c`, por defecto `/etc/lipstick/config.yml`). Parte de
 
 | Clave | Por defecto | Descripción |
 |-------|-------------|-------------|
-| `admin_secret_key` | ya no se usa | Solo protegía la admin API, que ahora usa cuentas (`lipstick-server admin create`). No afecta a los clientes del túnel, que se autentican con la clave de su dominio. Si queda en tu archivo, el servidor avisa al arrancar y puedes borrarla. |
+| `admin_secret_key` | ya no se usa | Solo protegía la admin API, que ahora usa cuentas (`lipstick admin create`). No afecta a los clientes del túnel, que se autentican con la clave de su dominio. Si queda en tu archivo, el servidor avisa al arrancar y puedes borrarla. |
 | `proxy.address` | `:5050` | Puerto público: visitantes y clientes del túnel. |
 | `proxy.tunnel_host` | obligatorio | Subdominio al que se conectan los clientes, por ejemplo `connect.ejemplo.com`. Su certificado debe cubrirlo. Las rutas de control (`/_lipstick/...`) solo viven ahí. |
 | `admin.address` | `127.0.0.1:5051` | Listener de la admin API. |
@@ -443,15 +443,15 @@ Los flags reemplazan el valor del archivo cuando los escribes, y se validan igua
 No hay clave de admin. Las cuentas se crean **en la máquina del servidor**, desde la consola, con una contraseña que escribes en la terminal (no se ve al escribir):
 
 ```bash
-lipstick-server admin create -username jtorres          # rol superuser (por defecto)
-lipstick-server admin create -username operador -role operator
-lipstick-server admin list
-lipstick-server admin reset-password -username jtorres  # cambia la contraseña y cierra sus sesiones
-lipstick-server admin disable -username jtorres         # bloquea la cuenta y cierra sus sesiones
-lipstick-server admin enable -username jtorres
+lipstick admin create -username jtorres          # rol superuser (por defecto)
+lipstick admin create -username operador -role operator
+lipstick admin list
+lipstick admin reset-password -username jtorres  # cambia la contraseña y cierra sus sesiones
+lipstick admin disable -username jtorres         # bloquea la cuenta y cierra sus sesiones
+lipstick admin enable -username jtorres
 ```
 
-Las contraseñas tienen al menos 12 caracteres. Los comandos no abren ningún puerto y no sirven por pipe ni desde un script: piden la contraseña en una terminal real. Si quieres usar un archivo de configuración en otra ruta, pásalo con `-c`, por ejemplo `lipstick-server -c /etc/lipstick/config.yml admin create -username jtorres`.
+Las contraseñas tienen al menos 12 caracteres. Los comandos no abren ningún puerto y no sirven por pipe ni desde un script: piden la contraseña en una terminal real. Si quieres usar un archivo de configuración en otra ruta, pásalo con `-c`, por ejemplo `lipstick -c /ruta/config.yml admin create -username jtorres`. La herramienta corre desde `/var/lib/lipstick`, igual que el servicio, para que el respaldo previo a una migración quede en el mismo lugar.
 
 Para entrar a la API, `POST /login` con usuario y contraseña devuelve un token. Cada cambio lleva `Authorization: Bearer <token>`. El token caduca a las 12 horas, `POST /logout` lo cierra, y cinco contraseñas incorrectas bloquean la cuenta 15 minutos (respuesta `429` con `Retry-After`).
 

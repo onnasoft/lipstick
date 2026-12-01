@@ -291,7 +291,8 @@ if ! printf '%s\n' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za
   die "not a release tag: $version (expected something like v0.1.0)"
 fi
 
-if [ "$role" = server ]; then asset="lipstickd-linux-$arch"; else asset="lipstick-linux-$arch"; fi
+if [ "$role" = server ]; then asset="lipstickd-linux-$arch"; admin_asset="lipstick-admin-linux-$arch"; else asset="lipstick-linux-$arch"; admin_asset=""; fi
+assets="$asset${admin_asset:+ $admin_asset}"
 
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
@@ -299,19 +300,23 @@ trap 'rm -rf "$tmpdir"' EXIT
 echo "Installing lipstick $role $version for linux/$arch."
 
 release_url="$base_url/releases/download/$version"
-curl -fsSL -o "$tmpdir/$asset" "$release_url/$asset" || die "could not download $asset from $release_url"
+for a in $assets; do
+  curl -fsSL -o "$tmpdir/$a" "$release_url/$a" || die "could not download $a from $release_url"
+done
 curl -fsSL -o "$tmpdir/SHA256SUMS" "$release_url/SHA256SUMS" || die "could not download SHA256SUMS from $release_url"
 
-# Verify only the line of this binary. A missing or ambiguous line is an error too.
-line=$(awk -v f="$asset" '$2 == f' "$tmpdir/SHA256SUMS")
-if [ -z "$line" ] || [ "$(printf '%s\n' "$line" | wc -l)" -ne 1 ]; then
-  die "SHA256SUMS has no single entry for $asset"
-fi
-printf '%s\n' "$line" > "$tmpdir/check.txt"
-if ! (cd "$tmpdir" && sha256sum -c check.txt >/dev/null 2>&1); then
-  die "checksum of $asset does not match SHA256SUMS: not installing"
-fi
-echo "Checksum of $asset verified."
+# Verify only the line of each binary. A missing or ambiguous line is an error too.
+for a in $assets; do
+  line=$(awk -v f="$a" '$2 == f' "$tmpdir/SHA256SUMS")
+  if [ -z "$line" ] || [ "$(printf '%s\n' "$line" | wc -l)" -ne 1 ]; then
+    die "SHA256SUMS has no single entry for $a"
+  fi
+  printf '%s\n' "$line" > "$tmpdir/check.txt"
+  if ! (cd "$tmpdir" && sha256sum -c check.txt >/dev/null 2>&1); then
+    die "checksum of $a does not match SHA256SUMS: not installing"
+  fi
+  echo "Checksum of $a verified."
+done
 
 # The unit file and the installer come from the same tag as the binary.
 mkdir "$tmpdir/src"
@@ -327,6 +332,9 @@ fi
 
 # Check the release before asking anything: an installer without --binary builds from
 # source, and the questions would be wasted.
+if [ "$role" = server ] && ! grep -q -e '--admin-binary)' "$role_dir/install.sh"; then
+  die "release $version has a server installer without the admin tool (--admin-binary). Use a newer release."
+fi
 if ! grep -q -e '--binary)' "$role_dir/install.sh"; then
   die "release $version has an installer that builds from source, not one that takes --binary. Install from the source tree instead: cd $role && sudo env \"PATH=\$PATH\" sh install.sh --config FILE (needs Go), or use a release published with this installer."
 fi
@@ -346,7 +354,7 @@ if [ "$role" = server ]; then
   fi
   if [ ! -f "$config_src" ]; then die "configuration file not found: $config_src"; fi
   config_src=$(abspath "$config_src")
-  set -- --config "$config_src" --binary "$tmpdir/$asset"
+  set -- --config "$config_src" --binary "$tmpdir/$asset" --admin-binary "$tmpdir/$admin_asset"
 else
   set -- --binary "$tmpdir/$asset"
 fi
@@ -356,6 +364,10 @@ server_next_steps() {
   cat <<EOF
 
 Lipstick is running on https://$wizard_tunnel_host:$wizard_port.
+
+Create the first administrator on this server. It asks for a password and for the code of an
+authenticator app:
+  sudo lipstick admin create -username NAME
 EOF
 }
 

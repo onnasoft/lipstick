@@ -36,7 +36,7 @@ Si el servidor no arranca, el mensaje indica qué falta: la configuración, un p
 Antes de tocar la API necesitas una cuenta de administrador. Se crea una vez, en la máquina del servidor, desde la consola. Te pedirá la contraseña dos veces, sin mostrarla:
 
 ```bash
-lipstick-server admin create -username jtorres
+lipstick admin create -username jtorres
 ```
 
 ### Crear el dominio

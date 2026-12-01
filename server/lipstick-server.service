@@ -8,7 +8,7 @@ Type=simple
 # A dedicated user created by install.sh. The service never runs as root.
 User=lipstick
 Group=lipstick
-ExecStart=/usr/bin/lipstick -c /etc/lipstick/config.yml
+ExecStart=/usr/bin/lipstickd -c /etc/lipstick/config.yml
 # The working directory holds secret.key and backups/ (relative paths in the server
 # are resolved from it). Without this line systemd uses /, which is read-only here.
 WorkingDirectory=/var/lib/lipstick

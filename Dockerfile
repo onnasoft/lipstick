@@ -1,12 +1,13 @@
-# Build stage: compile the server only. The client is built separately, on the
-# machine where the local service runs.
+# Build stage: compile the server (lipstickd) and the administration tool (lipstick). The
+# client is built separately, on the machine where the local service runs.
 FROM golang:1.26-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=${VERSION}" -o /out/lipstick ./server \
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=${VERSION}" -o /out/lipstickd ./server \
+ && CGO_ENABLED=0 go build -trimpath -o /out/lipstick ./cli \
  && mkdir -p /out/etc-lipstick /out/var-lib-lipstick
 
 # Runtime stage: a small Debian base with the PostgreSQL client. The client is needed
@@ -18,6 +19,7 @@ FROM debian:trixie-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends postgresql-client ca-certificates \
  && rm -rf /var/lib/apt/lists/*
+COPY --from=build /out/lipstickd /usr/local/bin/lipstickd
 COPY --from=build /out/lipstick /usr/local/bin/lipstick
 
 # Two directories the server writes to, both owned by uid 65532:
@@ -36,5 +38,5 @@ WORKDIR /var/lib/lipstick
 EXPOSE 5050
 
 USER 65532:65532
-ENTRYPOINT ["/usr/local/bin/lipstick"]
+ENTRYPOINT ["/usr/local/bin/lipstickd"]
 CMD ["-c", "/etc/lipstick/config.yml"]

@@ -60,7 +60,7 @@ func main() {
 	}
 
 	if conf.AdminSecretKey != "" {
-		log.Println("note: admin_secret_key is no longer used. It only protected the admin API, which now uses accounts (lipstick-server admin create). Tunnel clients are not affected: they authenticate with the key of their domain. You can delete the line from config.yml.")
+		log.Println("note: admin_secret_key is no longer used. It only protected the admin API, which now uses accounts (lipstick admin create). Tunnel clients are not affected: they authenticate with the key of their domain. You can delete the line from config.yml.")
 	}
 
 	if config.CheckOnly() {
@@ -90,19 +90,6 @@ func main() {
 		}
 		os.Exit(admin.RunDomainConsole(auth.NewAuthManagerWithDB(conn), flag.Args()[1:], os.Stdout, os.Stderr,
 			admin.ConnectInfo{TunnelHost: conf.Proxy.TunnelHost, Port: publicPort(conf.Proxy.Address)}, version))
-	}
-
-	// Console commands for admin accounts. They run here, on the server machine,
-	// and never open a network port.
-	// flag.Args holds what is left after the flags, so "-c file admin create ..." works.
-	if flag.NArg() > 0 && flag.Arg(0) == "admin" {
-		db.Migrate(conf.Database)
-		conn, err := db.GetConnection(conf.Database)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "Error de base de datos:", err)
-			os.Exit(1)
-		}
-		os.Exit(admin.RunConsole(auth.NewAdminStore(conn), flag.Args()[1:], admin.ReadTerminalPassword, os.Stdout, os.Stderr))
 	}
 
 	// A cluster server never generates its certificate: it must be the one the others trust.

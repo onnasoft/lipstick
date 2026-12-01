@@ -23,7 +23,7 @@ docker compose logs -f lipstick
 Después crea la cuenta de administración (pedirá la contraseña y la configuración de 2FA en la terminal):
 
 ```bash
-docker compose run --rm lipstick -c /etc/lipstick/config.yml admin create -username NOMBRE
+docker compose run --rm --entrypoint lipstick lipstick admin create -username NOMBRE
 ```
 
 La admin API escucha en `127.0.0.1` dentro del contenedor, así que el panel no es accesible desde fuera del contenedor. Para administrar, usa `docker compose run` como arriba, o cambia `admin.address` bajo tu propio control de acceso.

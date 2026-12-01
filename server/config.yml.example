@@ -7,7 +7,7 @@
 # Las claves desconocidas hacen que el servidor no arranque.
 
 # Las cuentas de la admin API se crean desde la consola del servidor:
-#   lipstick-server admin create -username NOMBRE
+#   lipstick admin create -username NOMBRE
 # No hace falta ninguna clave aquí.
 
 # Puerto público: aquí entran los visitantes y los clientes del túnel (https://).

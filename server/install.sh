@@ -2,11 +2,13 @@
 # Installs the lipstick server as a systemd service.
 #
 # Usage (as root, from the server/ directory):
-#   sh install.sh [--config FILE] [--binary FILE] [--root DIR]
+#   sh install.sh [--config FILE] [--binary FILE] [--admin-binary FILE] [--root DIR]
 #
-#   --config FILE  configuration to install (default: ./config.yml)
-#   --binary FILE  an already built or downloaded lipstick binary to install. Without it,
-#                  the binary is built from this source tree, which needs Go.
+#   --config FILE        configuration to install (default: ./config.yml)
+#   --binary FILE        the server binary (lipstickd) to install. Without it, it is built
+#                        from this source tree, which needs Go.
+#   --admin-binary FILE  the administration tool (lipstick) to install. Without it, it is
+#                        built from ../cli.
 #   --root DIR     install under DIR instead of /. For staging and tests: no user
 #                  is created, no service is enabled, and no ownership is set.
 #
@@ -15,21 +17,25 @@
 set -eu
 
 app=lipstick
-# The systemd unit has its own name. The binary, the configuration and the
-# service user keep the name lipstick.
+# The systemd unit has its own name, and the server binary is lipstickd. The configuration,
+# the state directory and the service user keep the name lipstick.
 unit=lipstick-server
+bin=lipstickd
+admin_bin=lipstick
 config_src=config.yml
 binary_src=""
+admin_binary_src=""
 root=""
 
 usage() {
-  sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --config) config_src=$2; shift 2 ;;
     --binary) binary_src=$2; shift 2 ;;
+    --admin-binary) admin_binary_src=$2; shift 2 ;;
     --root) root=$2; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -52,6 +58,10 @@ if [ -n "$binary_src" ] && [ ! -f "$binary_src" ]; then
   echo "Binary not found: $binary_src" >&2
   exit 1
 fi
+if [ -n "$admin_binary_src" ] && [ ! -f "$admin_binary_src" ]; then
+  echo "Binary not found: $admin_binary_src" >&2
+  exit 1
+fi
 if [ -z "$binary_src" ] && [ ! -f main.go ]; then
   echo "No --binary given, and there is no main.go here to build from." >&2
   exit 1
@@ -62,14 +72,19 @@ fi
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
 if [ -n "$binary_src" ]; then
-  install -m 0755 "$binary_src" "$tmpdir/$app"
+  install -m 0755 "$binary_src" "$tmpdir/$bin"
 else
-  go build -trimpath -o "$tmpdir/$app" .
+  go build -trimpath -o "$tmpdir/$bin" .
+fi
+if [ -n "$admin_binary_src" ]; then
+  install -m 0755 "$admin_binary_src" "$tmpdir/$admin_bin"
+else
+  go build -trimpath -o "$tmpdir/$admin_bin" ../cli
 fi
 
 # Validate before touching the system. -check loads and validates the file and
 # exits without opening anything.
-if ! "$tmpdir/$app" -c "$config_src" -check; then
+if ! "$tmpdir/$bin" -c "$config_src" -check; then
   echo "The configuration is not valid. Nothing was installed." >&2
   exit 1
 fi
@@ -86,7 +101,8 @@ if [ "$staging" -eq 0 ]; then
   fi
 fi
 
-install -D -m 0755 "$tmpdir/$app" "${root}/usr/bin/$app"
+install -D -m 0755 "$tmpdir/$bin" "${root}/usr/bin/$bin"
+install -D -m 0755 "$tmpdir/$admin_bin" "${root}/usr/bin/$admin_bin"
 install -d -m 0750 "$conf_dir"
 install -d -m 0750 "$conf_dir/certs"
 # The state directory is the service's working directory: secret.key and backups/ go here.

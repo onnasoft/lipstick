@@ -4,7 +4,7 @@
 # Usage (as root):
 #   sh uninstall.sh [--purge] [--root DIR]
 #
-#   (default)  stop and remove the service and the binary. The configuration,
+#   (default)  stop and remove the service and the binaries (lipstickd and lipstick). The configuration,
 #              the certificates and the service user are kept.
 #   --purge    also remove /etc/lipstick (configuration and certificates) and the
 #              service user. The database is not touched.
@@ -42,7 +42,7 @@ if [ "$staging" -eq 0 ]; then
   fi
 fi
 
-rm -f "${root}/etc/systemd/system/$unit.service" "${root}/usr/bin/$app"
+rm -f "${root}/etc/systemd/system/$unit.service" "${root}/usr/bin/lipstickd" "${root}/usr/bin/lipstick"
 
 if [ "$staging" -eq 0 ]; then
   systemctl daemon-reload
