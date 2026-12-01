@@ -121,6 +121,9 @@
   dialog.modal {
     @apply w-[min(520px,calc(100vw-32px))] rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/50;
   }
+  /* Centered in the viewport. The Tailwind reset sets margin: 0, which removes the browser's
+     own centering, so it is given back here. */
+  dialog.modal { inset: 0; margin: auto; height: fit-content; max-height: calc(100dvh - 32px); overflow: auto; }
   dialog.modal[open] { animation: pop 0.16s ease-out; }
   .modal-head { @apply px-5 pt-[18px]; }
   .modal-body { @apply grid gap-3 px-5 py-4; }

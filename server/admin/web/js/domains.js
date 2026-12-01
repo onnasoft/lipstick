@@ -91,8 +91,9 @@
         if (!res.ok) { status.textContent = LP.errorText(res, t("The domain could not be created.")); status.className = "msg msg-error"; return; }
         dialog.close();
         LP.notify("ok", t("Domain created"), name.value.trim());
-        showConnect(name.value.trim(), key.value);
-        onDone();
+        // The list is reloaded when the connect dialog closes, not before: a reload now would
+        // cancel the dialog while it waits for the server information.
+        showConnect(name.value.trim(), key.value, onDone);
       });
     });
   }
@@ -450,7 +451,9 @@
         body: [LP.keyBox(t("Key of {domain}", { domain: domain }), key),
           h("pre", { class: "font-mono text-[12px] whitespace-pre-wrap break-all", text: clientInstructions(domain, key, info) }),
           h("p", { class: "muted", text: t("The key is shown only now. Keep it: the client needs it.") })],
-        actions: [h("button", { class: "btn btn-primary", type: "button", text: t("Done"), on: { click: function () { closeDialog(); if (onClose) { onClose(); } } } })]
+        actions: [h("button", { class: "btn btn-primary", type: "button", text: t("Done"), on: { click: function () { closeDialog(); } } })],
+        // Runs on any close (Done, Escape or the backdrop), after the dialog is gone.
+        onClose: function () { if (onClose) { onClose(); } }
       });
     });
   }
