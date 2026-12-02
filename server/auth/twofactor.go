@@ -70,8 +70,7 @@ func (s *AdminStore) ConfirmTwoFactor(username, code string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	step, ok := verifyTOTP(secret, code, time.Now(), 0)
-	if !ok {
+	if _, ok := verifyTOTP(secret, code, time.Now(), 0); !ok {
 		return nil, ErrInvalidCode
 	}
 	codes, err := newRecoveryCodes()
@@ -87,8 +86,10 @@ func (s *AdminStore) ConfirmTwoFactor(username, code string) ([]string, error) {
 				return err
 			}
 		}
+		// The step is not recorded here: the confirmation is typed in the terminal, not at a login.
+		// Recording it would refuse the code the app shows for the next login in the same 30 seconds.
 		return tx.Model(&db.AdminUser{}).Where("id = ?", u.ID).
-			Updates(map[string]any{"two_factor_active": true, "two_factor_step": step}).Error
+			Updates(map[string]any{"two_factor_active": true}).Error
 	})
 	if err != nil {
 		return nil, err

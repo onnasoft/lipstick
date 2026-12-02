@@ -23,6 +23,9 @@ import (
 // into backups/, relative to the working directory, so the tool runs from the same place.
 const serviceDir = "/var/lib/lipstick"
 
+// installedConfig is the configuration the installer writes.
+const installedConfig = "/etc/lipstick/config.yml"
+
 const usage = `Usage: lipstick [-c FILE] admin <command> [flags]
 
 Run "lipstick admin" for the list of commands.
@@ -47,10 +50,14 @@ func main() {
 		os.Exit(2)
 	}
 
-	if info, err := os.Stat(serviceDir); err == nil && info.IsDir() {
-		if err := os.Chdir(serviceDir); err != nil {
-			fmt.Fprintln(os.Stderr, "No se puede entrar a", serviceDir+":", err)
-			os.Exit(1)
+	// Only the installed configuration runs from the service directory. A configuration from the
+	// source tree keeps the current directory, so a checkout works without the installation.
+	if flag.Lookup("c").Value.String() == installedConfig {
+		if info, err := os.Stat(serviceDir); err == nil && info.IsDir() {
+			if err := os.Chdir(serviceDir); err != nil {
+				fmt.Fprintln(os.Stderr, "No se puede entrar a", serviceDir+":", err)
+				os.Exit(1)
+			}
 		}
 	}
 
